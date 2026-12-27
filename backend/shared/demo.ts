@@ -1,32 +1,41 @@
 import { zeroHash, type Hex } from "viem";
 import relay from "@chain/deployments/bsc-release.json";
-import sandbox from "@chain/deployments/bsc-web.json";
+import shortfall from "@chain/deployments/bsc-v3-shortfall.json";
+import browser from "@chain/deployments/bsc-v3-browser.json";
 
-function proof(source: typeof relay | typeof sandbox, hash: string, label: string, operation: 1 | 2 | 3 | 4, outcome: 0 | 1) {
-  return {
-    label, hash: hash as Hex, address: source.vault as Hex, operation, outcome,
-    awardId: operation === 2 || operation === 3 ? source.awardId as Hex : zeroHash,
-  };
+/** Public finalizations only. The guide never submits a hash or arbitrary RPC query. */
+function proofs(vault: string) {
+  return (hash: string, label: string, operation: 1 | 2 | 3 | 4 | 5, outcome: 0 | 1, awardId: string = zeroHash) =>
+    ({ label, hash: hash as Hex, address: vault as Hex, operation, outcome, awardId: awardId as Hex });
 }
 
-// Public finalizations only. The guide never submits a hash or arbitrary RPC query.
-const v2 = relay.transactions, v1 = sandbox.transactions;
+const app = proofs(browser.vault), short = proofs(shortfall.vault), v2 = proofs(relay.vault);
 export const examples = [
   {
-    title: "Relay V2", address: relay.vault,
+    title: "Browser V3", address: browser.vault,
     receipts: [
-      proof(relay, v2.finalizeTopUp, "Top-up confirmed", 1, 1),
-      proof(relay, v2.finalizeReserve, "Reward reserved", 2, 1),
-      proof(relay, v2.finalizeClaim, "Claim paid", 3, 1),
-      proof(relay, v2.finalizeRefund, "Refund confirmed", 4, 1),
+      app(browser.transactions.finalizeOpen, "Program opened", 5, 1),
+      app(browser.transactions.finalizeReserve, "First reward locked", 2, 1, browser.awards.first),
+      app(browser.transactions.finalizeClaim, "First reward paid", 3, 1, browser.awards.first),
+      app(browser.transactions.finalizeClaimSecond, "Paid after triager change", 3, 1, browser.awards.second),
     ],
   },
   {
-    title: "Sandbox V1", address: sandbox.vault,
+    title: "Shortfall V3", address: shortfall.vault,
     receipts: [
-      proof(sandbox, v1.finalizeOverBudget, "Reservation declined", 2, 0),
-      proof(sandbox, v1.finalizeReserve, "Revision reserved", 2, 1),
-      proof(sandbox, v1.finalizeClaim, "Claim paid", 3, 1),
+      short(shortfall.transactions.finalizeShort, "Reward waits for funds", 2, 0, shortfall.awards.second),
+      short(shortfall.transactions.finalizeRetry, "Locked after top-up", 2, 1, shortfall.awards.second),
+      short(shortfall.transactions.finalizeClaimSecond, "Claim paid", 3, 1, shortfall.awards.second),
+      short(shortfall.transactions.finalizeRefund, "Refund confirmed", 4, 1),
+    ],
+  },
+  {
+    title: "Relay V2", address: relay.vault,
+    receipts: [
+      v2(relay.transactions.finalizeTopUp, "Top-up confirmed", 1, 1),
+      v2(relay.transactions.finalizeReserve, "Reward reserved", 2, 1, relay.awardId),
+      v2(relay.transactions.finalizeClaim, "Claim paid", 3, 1, relay.awardId),
+      v2(relay.transactions.finalizeRefund, "Refund confirmed", 4, 1),
     ],
   },
 ];

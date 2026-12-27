@@ -15,7 +15,7 @@ New programs use [V3](../../backend/contracts/src/ProgramEscrowV3.sol), where th
 | Transactions per award | 5, with 2 from the customer | 4, with none from the customer if the balance covers the reward |
 | Awards in progress | One operation per program | One per award, finalized in any order |
 
-On 27 December 2026 [one V3 program](../../backend/docs/testnet.md#cipherbounty-severity-v3) ran on BSC Testnet. Zama's coprocessor accepted the encrypted opening and severity, and the award is paid. `npm run testnet:verify:v3` checks it without a wallet. A [second program](../../backend/docs/testnet.md#cipherbounty-shortfall-v3) had two awards pending at once. The Critical reward stayed whole and waited for a top-up, then both awards were paid and the rest was refunded. A triager change in V3 has run only in local tests. `npm run test:web:v3` drives three browser sessions through one program, and [44 contract tests](../../backend/contracts/test/ProgramEscrowV3.t.sol) cover exact limits, out-of-order results and conservation of funds.
+On 27 December 2026 [one V3 program](../../backend/docs/testnet.md#cipherbounty-severity-v3) ran on BSC Testnet. Zama's coprocessor accepted the encrypted opening and severity, and the award is paid. `npm run testnet:verify:v3` checks it without a wallet. A [second program](../../backend/docs/testnet.md#cipherbounty-shortfall-v3) had two awards pending at once. The Critical reward stayed whole and waited for a top-up, then both awards were paid and the rest was refunded. A [third program](../../backend/docs/testnet.md#cipherbounty-browser-v3) ran through this web app: one researcher filed two reports, the triager was replaced between them, and both rewards were paid. Each role signed with its own wallet. `npm run test:web:v3` drives three browser sessions through one program, and [47 contract tests](../../backend/contracts/test/ProgramEscrowV3.t.sol) cover exact limits, out-of-order results and conservation of funds.
 
 A triager's decision moves money directly in V3. A dishonest triager can spend the deposit, up to the ceiling per report. The customer limits this through the deposit size and by replacing the triager. The contract can't tell whether the customer also controls the triager wallet, so researchers still have to judge who reviews their reports.
 
@@ -27,27 +27,28 @@ In V2 the customer enters the amount for each report. The escrow receives it as 
 
 ## A short walkthrough
 
-The guided demo and the playground replay V2. V3 has no wallet-free replay yet. Its evidence is the two testnet programs above and the local tests.
+The guided demo and the playground replay a local V3 contract test with synthetic values. The testnet programs above are separate runs.
 
 Follow the [local setup](../../README.md#run-the-guided-demo). No login, test funds or report keys are needed. If you are reading on GitHub without the app, the links in the [evidence table](../../README.md#review-without-a-wallet) open the relevant transactions.
 
-1. On the [overview](http://127.0.0.1:3097/#privacy), switch from **Public** to **Customer**, **Triager**, then **Researcher**. Compare access to the Severity V3 payout. The values are the synthetic ones that the script disclosed. No report was filed in that run, so the report row shows only who could read one. It does not log in as any wallet.
-2. In the [guided demo](http://127.0.0.1:3097/demo), start with a deposit of 100 and an earlier payment of 40. Choose **Review the next report**. The triager authorizes the recipient. The customer decides the amount.
-3. Choose **Check 70 cUSDCMock**. The public ceiling is 100. The hidden balance is 60, so the reservation goes to `NeedsRevision` and still leaves 60. A claim at this point fails. An outside observer sees a decline and neither private amount. The contract gives no reason, but a customer has little cause to exceed the public ceiling, so an observer can infer that the request was above the balance.
-4. Choose **Reserve 1 cUSDCMock** and **Claim 1 cUSDCMock**. It is the same award. The available budget becomes 59 on reservation and stays 59 on payout. The contract checks the actual transfer before reporting `Paid`.
-5. Open [testnet receipts](http://127.0.0.1:3097/demo#receipts) and select **Verify receipts**. Seven links cover two public deployments. Each hash opens BscScan. Check the escrow's `Finalized` event. A transaction can succeed at the EVM level and record an unsuccessful business outcome.
+1. On the [overview](http://127.0.0.1:3097/#privacy), switch from **Public** to **Customer**, **Triager**, then **Researcher**. Compare access to the first Browser V3 payout. The report was synthetic and the values are disclosed for this page. Switching roles does not log in as any wallet.
+2. In the [guided demo](http://127.0.0.1:3097/demo), start with the opening. The customer has encrypted four rewards and a deposit of 50. The contract opened the program because each reward meets its public minimum and 50 covers one Critical reward of 40.
+3. Choose **Review a High report**. The triager sends only an encrypted severity. The contract picks 15 and locks it, which leaves 35. The customer entered no amount.
+4. Choose **Review a Critical report**. The reward is 40 and only 35 is left. The contract locks nothing, keeps the full 40 on record and marks the award as `NeedsFunds`. A claim at this point fails. An observer can infer that the reward is above the balance.
+5. Choose **Add 10 cUSDCMock** and **Claim 40 cUSDCMock**. The same amount is locked and paid, so the low balance did not reduce the reward. The contract checks the actual transfer before reporting `Paid`.
+6. Open [testnet receipts](http://127.0.0.1:3097/demo#receipts) and select **Verify receipts**. Twelve links cover two V3 programs and Relay V2. Each hash opens BscScan. Check the escrow's `Finalized` event. A transaction can succeed at the EVM level and record an unsuccessful business outcome.
 
-![Local V2 replay showing a declined reservation and unchanged balance](images/v2-replay.png)
+![Local V3 replay in which a Critical reward waits for funds](images/v3-replay.png)
 
 ## Try the boundary yourself
 
-Open the [privacy playground](http://127.0.0.1:3097/demo/playground). Each trial starts from the same 60 cUSDCMock balance. Reserving exactly 60 succeeds and leaves zero. Trying 70 fits the public limit but fails the private balance check. Trying 120 also exceeds the public limit. Both failures leave the same public status and preserve the balance. Choose **Customer** to see the remaining budget. Switch to **Public** to see which values stay private.
+Open the [privacy playground](http://127.0.0.1:3097/demo/playground). Choose a severity and one of three balances. With 50 available every severity is locked. With 35 a Critical reward waits. With 10 a High reward waits too. Choose **Customer** to see the amount and the balance, **Triager** to see that neither is shown to them, and **Public** to see which values stay private.
 
-The four presets come from [Foundry tests](../../backend/contracts/test/ProgramEscrowV2.t.sol). Custom amounts run a six-decimal browser calculation. No encryption or wallet impersonation happens on this page. Run `npm run test:privacy` to check the [saved results](../../backend/packages/chain/privacy-v2.json) against fresh local executions. The access table always refers to the fixed 10-token case even when the interactive amount changes.
+All twelve results come from [Foundry tests](../../backend/contracts/test/ProgramEscrowV3.t.sol) of the deployed V3 source. The page computes none of them, and no encryption or wallet impersonation happens on it. Run `npm run demo:v3` to check the [saved results](../../backend/packages/chain/demo-v3.json) against a fresh local execution.
 
-![A declined request in the privacy playground and the results of 24 role checks](images/playground.png)
+![A Critical reward waiting for funds in the privacy playground and the results of 32 role checks](images/playground.png)
 
-The contract test verifies exact decrypted values and expects a specific permission error for each excluded wallet. The [message test](../../backend/scripts/privacy-v2.mjs) creates four disposable identities, checks the two intended recipients of each encrypted envelope, opens the signed report and attachment, and independently checks the suggested reward. It fails if an unrelated key can open either message. An outage cannot stand in for an access decision.
+The contract test verifies exact decrypted values and expects a specific permission error for each excluded wallet. It also tries the severity itself, which no wallet can decrypt, including the triager that sent it. The [report test](../../backend/scripts/envelopes.mjs) creates four disposable identities, checks the intended recipients of the encrypted envelope, and opens the signed report and attachment. It fails if an unrelated key can open it. An outage cannot stand in for an access decision. `npm run test:privacy` repeats these checks for V2.
 
 ## Follow one award through V2
 
@@ -61,10 +62,11 @@ The browser's signed consent and award ID enter a single [V2 execution in Foundr
 
 | Evidence | How to reproduce | What it establishes |
 | --- | --- | --- |
-| [Local V2 replay](../../backend/contracts/test/ProgramEscrowV2.t.sol) | `npm run demo:v2` | Runs the contract with the Foundry FHEVM simulator and compares the signed-result flow and wallet-readable amounts with the [fixture](../../backend/packages/chain/demo-v2.json). The walkthrough explains the offchain review around it. |
+| [Local V3 replay](../../backend/contracts/test/ProgramEscrowV3.t.sol) | `npm run demo:v3` | Runs the contract with the Foundry FHEVM simulator and compares the signed-result flow, twelve severity and balance pairs, and 32 role checks with the [fixture](../../backend/packages/chain/demo-v3.json) that the app displays. |
 | [Access checks](../../backend/contracts/test/ProgramEscrowV2.t.sol) | `npm run test:contracts -- --match-contract ProgramEscrowV2Test -vv` | Exercises the inherited amount permissions as well as V2 opt-in earnings. An unrelated wallet cannot read rewards, and the researcher cannot open the budget. |
 | [Wrapper integration](../../backend/contracts/fork/BscToken.t.sol) | `npm run test:fork` | Uses a local chain-97 fork with the deployed token contracts and simulated FHEVM. A separate `npm run test:relayer` obtains a fresh testnet SDK input proof and checks it against the verifier on a fork. |
 | [Relay V2](../../backend/packages/chain/deployments/bsc-release.json) | `npm run testnet:verify:release` | Checks the registered escrow, bytecode, public transaction order and final state across 22 transactions. The live payout and refund succeeded. Relay has settled. |
+| [Browser V3](../../backend/packages/chain/deployments/bsc-v3-browser.json) | `npm run testnet:verify:v3` | Checks 22 transactions from four wallets: the opening, two awards under different triagers, both payments and a renewed proof of funds. A [script](../../backend/scripts/testnet-v3-browser.mjs) clicked through this app in Chrome, with real encryption, decryption and confirmations. No person used a wallet extension. |
 | [Severity V3](../../backend/packages/chain/deployments/bsc-v3.json) | `npm run testnet:verify:v3` | Checks the build, 13 public transactions and the paid award. The customer's wallet sent the claim, so the researcher needed no gas. A script ran this program, not three browsers. |
 | [Shortfall V3](../../backend/packages/chain/deployments/bsc-v3-shortfall.json) | `npm run testnet:verify:v3` | Checks 26 transactions: two awards in progress together, one refused reservation, a top-up, a retry, two payments and the refund after the review window. A script ran this program too. |
 | [Sandbox V1](../../backend/packages/chain/deployments/bsc-web.json) | `npm run testnet:verify` and `npm run testnet:verify:web` | Checks the original payout and the subsequent live decline, revision and payout. These transactions belong to V1. |
@@ -74,7 +76,7 @@ The browser's signed consent and award ID enter a single [V2 execution in Foundr
 | [One V2 award](../tests/v2-integration.test.mjs) | `npm run test:web:v2` | Matches the three browser roles to the same Solidity execution through revision, payout and publication. |
 | [Timing results](../../backend/docs/benchmarks.md) | `npm run benchmark` | Measures contention and local recovery. The optional live run separately times SDK preparation and reads existing Relay blocks. |
 
-The [browser verifier](../../backend/server/demo.ts) checks a fixed list of transaction hashes, chain ID, confirmation depth, block hashes, escrow addresses, operation, award references and outcomes. Missing RPC data stays unavailable. A different result is flagged as a mismatch. It does not obtain private balances or rerun decryption. The local V2 rejection is a reproducible simulation. No new V2 rejection was broadcast for this walkthrough.
+The [browser verifier](../../backend/server/demo.ts) checks a fixed list of transaction hashes, chain ID, confirmation depth, block hashes, escrow addresses, operation, award references and outcomes. Missing RPC data stays unavailable. A different result is flagged as a mismatch. It does not obtain private balances or rerun decryption. The guided demo is a local simulation. Shortfall V3 shows the same waiting reward on BSC Testnet.
 
 ## Decryption permissions
 

@@ -1,0 +1,63 @@
+{
+  "chainId": 97,
+  "abiVersion": 3,
+  "contractCommit": "490339f8b91eab13c35bf302f9182d60919902f8",
+  "vault": "0xc62C1e5Fd314F804B7F11f3efFf32cd1c2c9f9CF",
+  "owner": "0x61D30185E981A3eBF87E1e7Ddad0fbe0B9441e0D",
+  "recipient": "0xDF3Ba65Ac806c4191565cf576D93a5DC72FAcf5C",
+  "successor": "0x9B06084a28f47B90Bc2791E657A18Ff37a474A69",
+  "token": "0xbD875FBC6048461f703691793049Da082CeF9e78",
+  "policy": {
+    "version": 3,
+    "minimums": [
+      "0.25",
+      "0.5",
+      "1",
+      "3"
+    ],
+    "title": "CipherBounty Browser",
+    "description": "A synthetic V3 program run through the web app. It stays open, and its second triager reviews new reports.",
+    "scope": [
+      "CipherBounty web app on BSC Testnet"
+    ],
+    "rules": "Send synthetic reports only. Do not test systems you do not own. Rewards use mock tokens without value.",
+    "triager": "0x7d2cb0160f1dAFA3A3f47F6196053539c7080577",
+    "cap": "5",
+    "settlement": 86400
+  },
+  "policyHash": "0x60932830c3c5ab621b188dfc975f6cf9e27233f2159f614a41c8059a59cc42f9",
+  "creationHash": "0x5dc92ff92acc7f847a72d5086c912a2bb97e6af4bc3155c5a7a593fd444ba7d4",
+  "runtimeHash": "0x041fd0d7ca22fe5f8469b3583b539cbc5c7528a1fcdc293a308cd99eba1da3fb",
+  "firstBlock": "150908764",
+  "awards": {
+    "first": "0x71ec6e37c8c37d95946c59ea2c937d52c7d9839394a2dd387bbb35de4b562e67",
+    "second": "0x42ba1c402ea4b0c703f0346066ce32b9561f719d4b2fb084e4dcba76560a3f4c"
+  },
+  "funding": "10",
+  "gasTbnb": "0.0012087469",
+  "allocationTbnb": "0.0003",
+  "transactions": {
+    "deploy": "0xa7a8a2de5ca6762e45773bdbe2525e2272eb2af6f2cc60873d166a0a40543678",
+    "mint": "0x315bba32f128edb620b416342dcd8e18f0bfdae6f970f08fd3b3bd5ccb2219a2",
+    "approve": "0x871133a99d655d5eed39368124bf2a3f7ad068561587c48676c5c7345a076b9b",
+    "wrap": "0x0a9ad81ba45b9d867fa6b947cfd9236ad7e68d894d4a1d648f4ca4f751bd176f",
+    "operator": "0xbd06d4a3e4804e5eed99f3848b879aa47293ad64aad04f08160a74665c55a5df",
+    "open": "0x34d5b0e569bedc69aa2f539e50b8e8369c08e06dd0417962dd8c72c070ee809e",
+    "revoke": "0xf149e436a05440d7d800e3adbbf63b9e87a3fdbc6e9bab7a18329988d6f77932",
+    "finalizeOpen": "0x0fe6862bb7a3162e4973a3ce4e114bb122519c136b2802ac73d0a575b9fd988d",
+    "recipientGas": "0x7487687d38cf9596d968531c43939f14e6a2578391d12965238f783379b01102",
+    "authorize": "0x24393f5515e02b6a9464498a24a2a141d6049786787b8ac0fe75062877ade68a",
+    "finalizeReserve": "0x49f46cc599b58f7303f94b7af053ae13ca8b542661ec123ad9cecfc9630aec42",
+    "claim": "0xc8b17f7a3053ecad4e7ee8c9355ab9c8d957b0a79dd0be3fc2da22085e45c0c1",
+    "finalizeClaim": "0x7b0f7c120c9d6c08eb325125313deb3205498af44076caccd82170013382a81d",
+    "nominate": "0x7e5ec0b606c8ecb5bbb6a6abb6a6601adedab9b6ce03ee964ac5326157a3a073",
+    "successorGas": "0xf7d3732a1b5442aa9c4d5d2f491d12aa87787e3a4e66471806f65d50032a7dd4",
+    "accept": "0xc0cd99fea629e4cc60143af978eff192c63350fa9e8f43c3bcaecbdadf03be24",
+    "authorizeSecond": "0xe6f9fd6e8022c8fb953df53ecbc2990e5da201514d16686cfed10d701790e637",
+    "finalizeReserveSecond": "0x616335c082bb7220d0ac5792e98d79bbbd98a9bd76c7be54d04cbf41a319dbbe",
+    "claimSecond": "0x0048414d6a409786b9dccf47c4ef4b53194f57d5bd511596c24275ce8de9b9fe",
+    "finalizeClaimSecond": "0xbac7f7fab4318299f62df345642040cdb2398d80c07e6947f2313d28e26b97e7",
+    "proveFunds": "0xe19d387b13f28cd94dd8e9d8b5b9f333f827ce08d05f5ed547a173ccb4106df4",
+    "finalizeProof": "0x590272738f87299169aad868be343182d930295d0b36ccb06c0e9fe3bd372ca9"
+  }
+}

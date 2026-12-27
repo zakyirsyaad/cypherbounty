@@ -1,0 +1,129 @@
+{
+  "trace": {
+    "deposit": 50,
+    "first": 15,
+    "afterFirst": 35,
+    "second": 40,
+    "waitingStatus": 3,
+    "whileWaiting": 35,
+    "afterTopUp": 45,
+    "locked": 40,
+    "reservedStatus": 4,
+    "remaining": 5,
+    "paidStatus": 6,
+    "paid": 40
+  },
+  "cases": [
+    {
+      "balance": 50,
+      "severity": 0,
+      "reward": 2,
+      "status": 4,
+      "available": 48
+    },
+    {
+      "balance": 50,
+      "severity": 1,
+      "reward": 8,
+      "status": 4,
+      "available": 42
+    },
+    {
+      "balance": 50,
+      "severity": 2,
+      "reward": 15,
+      "status": 4,
+      "available": 35
+    },
+    {
+      "balance": 50,
+      "severity": 3,
+      "reward": 40,
+      "status": 4,
+      "available": 10
+    },
+    {
+      "balance": 35,
+      "severity": 0,
+      "reward": 2,
+      "status": 4,
+      "available": 33
+    },
+    {
+      "balance": 35,
+      "severity": 1,
+      "reward": 8,
+      "status": 4,
+      "available": 27
+    },
+    {
+      "balance": 35,
+      "severity": 2,
+      "reward": 15,
+      "status": 4,
+      "available": 20
+    },
+    {
+      "balance": 35,
+      "severity": 3,
+      "reward": 40,
+      "status": 3,
+      "available": 35
+    },
+    {
+      "balance": 10,
+      "severity": 0,
+      "reward": 2,
+      "status": 4,
+      "available": 8
+    },
+    {
+      "balance": 10,
+      "severity": 1,
+      "reward": 8,
+      "status": 4,
+      "available": 2
+    },
+    {
+      "balance": 10,
+      "severity": 2,
+      "reward": 15,
+      "status": 3,
+      "available": 10
+    },
+    {
+      "balance": 10,
+      "severity": 3,
+      "reward": 40,
+      "status": 3,
+      "available": 10
+    }
+  ],
+  "permissions": {
+    "rewards": [
+      "owner"
+    ],
+    "severity": [],
+    "budget": [
+      "owner"
+    ],
+    "waiting": [
+      "owner"
+    ],
+    "reward": [
+      "owner",
+      "researcher"
+    ],
+    "paid": [
+      "owner",
+      "researcher"
+    ],
+    "earnings": [
+      "researcher"
+    ],
+    "report": [
+      "triager",
+      "researcher"
+    ]
+  }
+}

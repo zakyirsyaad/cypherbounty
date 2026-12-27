@@ -2,45 +2,47 @@
 
 import { useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, RotateCcw } from "lucide-react";
-import trace from "@chain/demo-v2.json";
-import { statuses } from "@shared/program";
+import { trace } from "@chain/demo-v3.json";
+import { awardLabel, statuses } from "@shared/program";
 import styles from "@/app/demo/demo.module.css";
 
 const token = (amount: number) => amount + " cUSDCMock";
+const label = (status: number) => awardLabel(statuses[status], { version: 3 });
+const topUp = trace.afterTopUp - trace.whileWaiting;
 const steps = [
   {
-    label: "Funding", title: "A customer funds the escrow",
-    description: "A previous report has already been paid. The public reward limit stays the same, even as the private balance falls.",
-    facts: [["Deposit", token(trace.deposit)], ["First payout", token(trace.firstPaid)], ["Available to reserve", token(trace.before)]],
-    note: "The customer can decrypt the remaining budget. The next researcher can see the public limit.",
-    action: "Review the next report",
+    label: "Opening", title: "The customer fixes every reward in advance",
+    description: "The customer encrypts one reward for each severity and a first deposit. The contract opens the program only if each reward meets its public minimum and the deposit covers one Critical reward.",
+    facts: [["First deposit", token(trace.deposit)], ["Critical reward", token(trace.second)], ["Proof of funds", "Confirmed"]],
+    note: "The rewards can’t change after this. Researchers see the minimums and the proof, never the amounts.",
+    action: "Review a High report",
   },
   {
-    label: "Review", title: "The triager approves a second report",
-    description: "In the app, the researcher shares an encrypted report with the assigned triager. The customer gets a separate recommendation.",
-    facts: [["Report contents", "Offchain"], ["Onchain authorization", "Eligible"], ["Reward limit", token(trace.cap)]],
-    note: "An accepted report still needs a reservation. The customer now requests " + token(trace.requested) + ".",
-    action: "Check " + token(trace.requested),
+    label: "Severity", title: "The triager sets the severity, the contract picks the reward",
+    description: "The triager reads the report and sends an encrypted severity, here High. The contract selects the matching reward and locks it in the same transaction.",
+    facts: [["Severity", "High"], ["Reward locked", token(trace.first)], ["Still available", token(trace.afterFirst)]],
+    note: "The customer didn’t enter an amount and can’t lower this one. The triager never sees it.",
+    action: "Review a Critical report",
   },
   {
-    label: "Budget check", title: "The request exceeds the budget",
-    description: "The request fits under the public limit of " + token(trace.cap) + ". Zama compares it with the encrypted balance and the contract reserves zero.",
-    facts: [["Requested", token(trace.requested)], ["Still available", token(trace.afterDecline)], ["Reservation", statuses[trace.declinedStatus]]],
-    note: "The public sees only the decline. The customer revises the amount to 1 token to show the same award can still be paid.",
-    action: "Reserve " + token(trace.reserved),
+    label: "Low balance", title: "A Critical reward doesn’t fit the balance",
+    description: "The first reward has been paid. The next report is Critical and pays " + token(trace.second) + ", but only " + trace.whileWaiting + " is left. The contract locks nothing and keeps the full reward on record.",
+    facts: [["Reward due", token(trace.second)], ["Still available", token(trace.whileWaiting)], ["Reservation", label(trace.waitingStatus)]],
+    note: "The public can now work out that this reward is above the balance. The proof of funds is out of date until the reward is locked.",
+    action: "Add " + token(topUp),
   },
   {
-    label: "Revision", title: "The smaller reward is reserved",
-    description: "The revised amount passes both checks. The contract sets it aside and grants the researcher permission to read their reward.",
-    facts: [["Revised amount", token(trace.reserved)], ["Available to reserve", token(trace.remaining)], ["Reservation", statuses[trace.reservedStatus]]],
-    note: "The researcher can claim this reward even if the customer later withdraws unreserved funds.",
-    action: "Claim " + token(trace.reserved),
+    label: "Top-up", title: "The same reward is locked after a top-up",
+    description: "The customer adds " + token(topUp) + ". The researcher asks the contract to try again, and it locks the original amount. The customer can’t use the delay to pay less.",
+    facts: [["Available after top-up", token(trace.afterTopUp)], ["Reward locked", token(trace.locked)], ["Reservation", label(trace.reservedStatus)]],
+    note: "The researcher can now read the amount. The customer can’t withdraw a locked reward.",
+    action: "Claim " + token(trace.locked),
   },
   {
-    label: "Payout", title: "The researcher receives the reward",
+    label: "Payout", title: "The researcher receives the full reward",
     description: "The contract checks how much the token actually transferred. The signed result confirms payment without publishing the amount.",
-    facts: [["Received by researcher", token(trace.paid)], ["Available to customer", token(trace.remaining)], ["Public claim status", statuses[trace.paidStatus]]],
-    note: "This completes the local replay. The receipts below show separate transactions from Relay V2 and Sandbox V1 on BSC Testnet.",
+    facts: [["Received by researcher", token(trace.paid)], ["Available to customer", token(trace.remaining)], ["Public claim status", label(trace.paidStatus)]],
+    note: "This completes the local replay. The receipts below come from separate programs on BSC Testnet, including one run through this web app.",
     action: "View testnet receipts",
   },
 ];
@@ -53,9 +55,9 @@ export function Walkthrough() {
     setIndex(next);
     requestAnimationFrame(() => heading.current?.focus());
   }
-  return <section className={styles.replay} aria-label="Local V2 simulation">
+  return <section className={styles.replay} aria-label="Local V3 simulation">
     <div className={styles.steps}>
-      <h2>V2 simulation</h2>
+      <h2>V3 simulation</h2>
       <ol>
         {steps.map((item,i) => <li key={item.label}>
           <button type="button" aria-current={i === index ? "step" : undefined}
@@ -69,8 +71,8 @@ export function Walkthrough() {
       <p>{step.description}</p>
       <dl>
         {step.facts.map(([name,value]) => <div key={name}>
-          <dt>{name}</dt><dd className={value === "Needs revision" ? styles.declined :
-            value === "Paid" || value === "Reserved" ? styles.good : undefined}>{value}</dd>
+          <dt>{name}</dt><dd className={value === "Needs funds" ? styles.declined :
+            ["Paid", "Reserved", "Confirmed"].includes(value) ? styles.good : undefined}>{value}</dd>
         </div>)}
       </dl>
       <p className={styles.note}>{step.note}</p>

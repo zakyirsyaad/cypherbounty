@@ -1,9 +1,10 @@
-// Public, chain-97-only verification of both V3 demos. Needs no wallet and decrypts nothing.
+// Public, chain-97-only verification of the three V3 programs. Needs no wallet and decrypts nothing.
 import assert from "node:assert/strict";
 import { createPublicClient, decodeFunctionData, getAddress, http, keccak256, parseEther, parseEventLogs, zeroHash } from "viem";
 import { bscTestnet } from "viem/chains";
 import single from "../packages/chain/deployments/bsc-v3.json" with { type: "json" };
 import shortfall from "../packages/chain/deployments/bsc-v3-shortfall.json" with { type: "json" };
+import browser from "../packages/chain/deployments/bsc-v3-browser.json" with { type: "json" };
 import { programEscrowAbi } from "../packages/chain/src/abiV3.ts";
 import { createReceiptReader, dataSeedUrl } from "../packages/chain/src/history.ts";
 import { parseAmount } from "../packages/chain/src/input.ts";
@@ -16,7 +17,7 @@ import { policySchema } from "../shared/policy.ts";
 import { token } from "../shared/program.ts";
 import { assets, usdc } from "./bsc-demo.ts";
 
-const operations = { fund: 1, reserve: 2, claim: 3, refund: 4, open: 5 };
+const operations = { fund: 1, reserve: 2, claim: 3, refund: 4, open: 5, prove: 6 };
 const success = 1, failed = 0, paid = 6;
 const phases = { open: 1, settled: 3 };
 const readsPerBatch = 3, indexedRanges = 16;
@@ -28,6 +29,7 @@ function planFor({ vault, owner, policy: { triager } }) {
   const finalize = (settles, outcome = success) => escrow("finalize", { settles, outcome });
   const authorize = award => ({ ...escrow("authorizeAward", { operation: operations.reserve, award }), from: triager });
   const claim = award => escrow("claim", { operation: operations.claim, award });
+  const gasFor = wallet => ({ from: owner, to: wallet, gas: true });
   const opening = {
     deploy: { from: owner },
     mint: { from: owner, to: usdc, functionName: "mint" },
@@ -35,21 +37,21 @@ function planFor({ vault, owner, policy: { triager } }) {
     wrap: { from: owner, to: token, functionName: "wrap" },
     operator: permit(false), open: escrow("open", { operation: operations.open }), revoke: permit(true),
     finalizeOpen: finalize("open"),
-    triagerGas: { from: owner, to: triager },
   };
-  return { escrow, permit, finalize, authorize, claim, opening };
+  return { escrow, permit, finalize, authorize, claim, gasFor, opening };
 }
 
 function singlePlan(manifest) {
-  const { finalize, authorize, claim, opening } = planFor(manifest);
-  return { ...opening, authorize: authorize(manifest.awardId), finalizeReserve: finalize("authorize"),
+  const { finalize, authorize, claim, gasFor, opening } = planFor(manifest);
+  return { ...opening, triagerGas: gasFor(manifest.policy.triager),
+    authorize: authorize(manifest.awardId), finalizeReserve: finalize("authorize"),
     claim: claim(manifest.awardId), finalizeClaim: finalize("claim") };
 }
 
 function shortfallPlan(manifest) {
   const { first, second } = manifest.awards;
-  const { escrow, permit, finalize, authorize, claim, opening } = planFor(manifest);
-  return { ...opening,
+  const { escrow, permit, finalize, authorize, claim, gasFor, opening } = planFor(manifest);
+  return { ...opening, triagerGas: gasFor(manifest.policy.triager),
     authorizeFirst: authorize(first), authorizeSecond: authorize(second),
     finalizeShort: finalize("authorizeSecond", failed), finalizeFirst: finalize("authorizeFirst"),
     operatorTopUp: permit(false), topUp: escrow("fund", { operation: operations.fund }), revokeTopUp: permit(true),
@@ -57,8 +59,25 @@ function shortfallPlan(manifest) {
     retry: escrow("reserve", { operation: operations.reserve, award: second }), finalizeRetry: finalize("retry"),
     claimFirst: claim(first), claimSecond: claim(second),
     finalizeClaimSecond: finalize("claimSecond"), finalizeClaimFirst: finalize("claimFirst"),
-    close: escrow("closeIntake"), refund: escrow("refundAvailable", { operation: operations.refund }),
+    close: escrow("closeIntake", { event: "IntakeClosed" }), refund: escrow("refundAvailable", { operation: operations.refund }),
     finalizeRefund: finalize("refund"),
+  };
+}
+
+/** Sent by the web app. Each wallet acts for itself, and the second triager decides the second award. */
+function browserPlan(manifest) {
+  const { recipient, successor, awards: { first, second } } = manifest;
+  const { triager } = manifest.policy;
+  const { escrow, finalize, authorize, claim, gasFor, opening } = planFor(manifest);
+  const by = (from, step) => ({ ...step, from });
+  return { ...opening, recipientGas: gasFor(recipient),
+    authorize: authorize(first), finalizeReserve: by(triager, finalize("authorize")),
+    claim: by(recipient, claim(first)), finalizeClaim: by(recipient, finalize("claim")),
+    nominate: escrow("nominateTriager", { event: "TriagerNominated" }), successorGas: gasFor(successor),
+    accept: by(successor, escrow("acceptTriage", { event: "TriagerChanged" })),
+    authorizeSecond: by(successor, authorize(second)), finalizeReserveSecond: by(successor, finalize("authorizeSecond")),
+    claimSecond: by(recipient, claim(second)), finalizeClaimSecond: by(recipient, finalize("claimSecond")),
+    proveFunds: escrow("proveFunds", { operation: operations.prove }), finalizeProof: finalize("proveFunds"),
   };
 }
 
@@ -75,9 +94,9 @@ function checkEvents({ recipient }, plan, name, args, logs, ids) {
     assert.deepEqual(args.slice(0, 2), [event.args.id, step.outcome]);
     return ids;
   }
-  if (!step.operation) {
-    assert.equal(event.eventName, "IntakeClosed");
-    return { ...ids, refundAfter: event.args.refundAfter };
+  if (step.event) {
+    assert.equal(event.eventName, step.event);
+    return event.eventName === "IntakeClosed" ? { ...ids, refundAfter: event.args.refundAfter } : ids;
   }
   assert.equal(event.eventName, "Requested");
   assert.deepEqual([event.args.operation, event.args.awardId], [step.operation, step.award ?? zeroHash]);
@@ -108,7 +127,7 @@ async function readTransactions(transactions, names) {
 
 function checkCall({ vault, owner, wrapped, allocationTbnb }, name, step, tx) {
   assert.equal(getAddress(tx.to), step.to);
-  assert.equal(tx.value, name === "triagerGas" ? parseEther(allocationTbnb) : 0n);
+  assert.equal(tx.value, step.gas ? parseEther(allocationTbnb) : 0n);
   if (!step.functionName) return undefined;
   const { functionName, args = [] } = decodeFunctionData({ abi: step.to === vault ? programEscrowAbi : assets, data: tx.input });
   assert.equal(functionName, step.functionName);
@@ -147,7 +166,8 @@ async function checkTransactions(manifest, plan) {
   assert.equal(gas, parseEther(manifest.gasTbnb));
 }
 
-async function verify(manifest, plan, phase) {
+/** A program that still takes reports can have new operations at any time, so only `idle` ones must have none. */
+async function verify(manifest, plan, { phase, idle = true, reviewer = manifest.policy.triager }) {
   const { vault, owner, recipient } = manifest;
   const policy = policySchema(owner).parse(manifest.policy);
   assert.deepEqual([manifest.chainId, manifest.abiVersion, policy.version, manifest.token], [97, 3, 3, token]);
@@ -156,13 +176,17 @@ async function verify(manifest, plan, phase) {
   const project = await verifyDeployment(owner, policy, manifest.transactions.deploy);
   assert.equal(project.address, vault);
   for (const field of ["policyHash", "runtimeHash", "firstBlock"]) assert.equal(project[field], manifest[field]);
+  assert.deepEqual([project.triager, project.triagerEpoch], [reviewer, reviewer === policy.triager ? 1 : 2]);
   await checkTransactions(manifest, plan);
 
   const read = (functionName, ...args) => chain.readContract({ address: vault, abi: programEscrowAbi, functionName, args });
-  assert.deepEqual(await Promise.all([
-    read("phase"), read("pendingId"), read("unfundedAwards"),
-    chain.readContract({ address: token, abi: assets, functionName: "isOperator", args: [owner, vault] }),
-  ]), [phase, 0n, 0n, false]);
+  assert.equal(await read("phase"), phase);
+  if (idle) {
+    assert.deepEqual(await Promise.all([
+      read("pendingId"), read("unfundedAwards"),
+      chain.readContract({ address: token, abi: assets, functionName: "isOperator", args: [owner, vault] }),
+    ]), [0n, 0n, false]);
+  }
   for (const awardId of Object.values(manifest.awards ?? { only: manifest.awardId })) {
     const [status, receiver, [pending]] = await Promise.all([
       read("statusOf", awardId), read("recipientOf", awardId), read("operationOf", awardId),
@@ -176,8 +200,10 @@ async function verify(manifest, plan, phase) {
 const seed = process.argv[2] === "--seed";
 assert.deepEqual(process.argv.slice(2), seed ? ["--seed"] : []);
 const projects = [
-  await verify({ ...single, wrapped: single.funding }, singlePlan(single), phases.open),
-  await verify(shortfall, shortfallPlan(shortfall), phases.settled),
+  await verify({ ...single, wrapped: single.funding }, singlePlan(single), { phase: phases.open }),
+  await verify(shortfall, shortfallPlan(shortfall), { phase: phases.settled }),
+  await verify({ ...browser, wrapped: browser.funding }, browserPlan(browser),
+    { phase: phases.open, idle: false, reviewer: browser.successor }),
 ];
 if (seed) {
   try {

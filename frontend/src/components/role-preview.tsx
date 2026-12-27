@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ArrowUpRight, LockKeyhole, Check } from "lucide-react";
 import { useState } from "react";
-import severity from "@chain/deployments/bsc-v3.json";
+import payout from "@chain/deployments/bsc-v3-browser.json";
 import { explorer, short } from "@shared/program";
 import styles from "@/app/overview.module.css";
 
@@ -40,13 +40,13 @@ export function RolePreview() {
     </div>
     <div className={styles.receipt}>
       <div className={styles.head}>
-        <h3>Severity V3</h3>
-        <a className="link" href={explorer+"/tx/"+severity.transactions.finalizeClaim}
-          aria-label={short(severity.transactions.finalizeClaim) + " · Open Severity V3 payout on BscScan"} target="_blank" rel="noopener noreferrer">
-          <code>{short(severity.transactions.finalizeClaim)}</code><ArrowUpRight size={15} aria-hidden/>
+        <h3>Browser V3</h3>
+        <a className="link" href={explorer+"/tx/"+payout.transactions.finalizeClaim}
+          aria-label={short(payout.transactions.finalizeClaim) + " · Open Browser V3 payout on BscScan"} target="_blank" rel="noopener noreferrer">
+          <code>{short(payout.transactions.finalizeClaim)}</code><ArrowUpRight size={15} aria-hidden/>
         </a>
       </div>
-      <p>Sample view of a scripted test payout with disclosed values. No report was filed in that run.</p>
+      <p>A test payout made through this web app on BSC Testnet, with a synthetic report and disclosed values.</p>
       <dl aria-label={role + " access"}>
         <div><dt>Claim status</dt><dd className={styles.paid}>Paid</dd></div>
         <Field label="Bug report" value={(researcher || triager) && "Readable"}/>
