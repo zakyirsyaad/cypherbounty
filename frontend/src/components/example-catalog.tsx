@@ -3,14 +3,16 @@
 import Link from "next/link";
 import { ArrowUpRight, ChevronDown, ChevronUp } from "lucide-react";
 import { useState } from "react";
+import browser from "@chain/deployments/bsc-v3-browser.json";
 import release from "@chain/deployments/bsc-release.json";
 import lab from "@chain/deployments/bsc-lab.json";
 import sandboxPayment from "@chain/deployments/bsc-web.json";
-import { days, explorer, sandbox, short } from "@shared/program";
+import { days, explorer, sandbox, severities, short } from "@shared/program";
 import { Empty } from "./common";
 
 // Keep examples outside the query cache. A snapshot must never authorize a role or enable a form.
 const examples = [
+  { ...browser.policy, address:browser.vault, payment:browser.transactions.finalizeClaim },
   { ...sandbox, version:1, payment:sandboxPayment.transactions.finalizeClaim },
   { ...lab.policy, version:1, address:lab.vault, payment:lab.transactions.finalizeClaim },
   { ...release.policy, address:release.vault, payment:release.transactions.finalizeClaim },
@@ -34,6 +36,8 @@ function Example({ project }: { project: typeof examples[number] }) {
         <p>{project.scope.join(" · ")}</p>
         <h3>Rules</h3>
         <p>{project.rules}</p>
+        {"minimums" in project && project.minimums && <p>Minimum rewards ·{" "}
+          {project.minimums.map((minimum,i)=>minimum + " " + severities[i]).join(", ")}</p>}
         <p>Settlement window · {days(project.settlement)}</p>
         <div className="row">
           <a className="link" href={explorer+"/address/"+project.address} target="_blank" rel="noreferrer">

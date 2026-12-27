@@ -13,6 +13,7 @@ const app = proofs(browser.vault), short = proofs(shortfall.vault), v2 = proofs(
 export const examples = [
   {
     title: "Browser V3", address: browser.vault,
+    about: "A script ran every role through this web app. The triager changed between two reports.",
     receipts: [
       app(browser.transactions.finalizeOpen, "Program opened", 5, 1),
       app(browser.transactions.finalizeReserve, "First reward locked", 2, 1, browser.awards.first),
@@ -22,6 +23,7 @@ export const examples = [
   },
   {
     title: "Shortfall V3", address: shortfall.vault,
+    about: "A Critical reward waited until the customer added funds.",
     receipts: [
       short(shortfall.transactions.finalizeShort, "Reward waits for funds", 2, 0, shortfall.awards.second),
       short(shortfall.transactions.finalizeRetry, "Locked after top-up", 2, 1, shortfall.awards.second),
@@ -31,6 +33,7 @@ export const examples = [
   },
   {
     title: "Relay V2", address: relay.vault,
+    about: "The older version, where the customer entered the reward.",
     receipts: [
       v2(relay.transactions.finalizeTopUp, "Top-up confirmed", 1, 1),
       v2(relay.transactions.finalizeReserve, "Reward reserved", 2, 1, relay.awardId),

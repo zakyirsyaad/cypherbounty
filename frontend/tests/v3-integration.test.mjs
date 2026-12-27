@@ -12,6 +12,7 @@ import { origin, runApp, stopApp, waitForProgram } from "./isolated-app.mjs";
 import { programChain } from "./v3-chain.mjs";
 
 const title = "Synthetic balance label";
+const summary = "Refresh the balance label after each deposit.";
 
 test("a V3 program opens with proven rewards, waits for funds, and pays without a customer decision",
   {timeout:360_000}, async t => {
@@ -47,7 +48,7 @@ test("a V3 program opens with proven rewards, waits for funds, and pays without 
       if (request.method() !== "POST" || !request.url().startsWith(origin+"/api/")) return;
       const body = request.postData() ?? "";
       if (request.url() === api+"/reports") report = {id:JSON.parse(body).id,award:JSON.parse(body).consent.awardId};
-      if (/"(severity|amounts?|rewards?|table|deposit)":/.test(body) || body.includes(title)) errors.push("The server received a private field");
+      if (/"(severity|amounts?|rewards?|table|deposit)":/.test(body) || [title,summary].some(text => body.includes(text))) errors.push("The server received a private field");
     });
     await page.route(/^https:\/\//,route => route.abort());
     await page.exposeFunction("testProof",logged((method,request) => network.proof(wallet.address,method,request)));
@@ -138,6 +139,8 @@ test("a V3 program opens with proven rewards, waits for funds, and pays without 
     await button(reviewer,"Start review").click();
     await button(reviewer,"Accept report").click();
     await button(reviewer,"Confirm acceptance").click();
+    await reviewer.getByText(/After you set the severity, you can send/).waitFor();
+    assert.equal(await button(reviewer,"Write bug summary").count(),0);
     await reviewer.getByLabel("Final severity").selectOption("High");
     await screenshot(reviewer,"v3-severity");
     await button(reviewer,"Review severity").click();
@@ -146,6 +149,30 @@ test("a V3 program opens with proven rewards, waits for funds, and pays without 
     await button(reviewer,"Finalize reservation").click();
     await reviewer.getByText(/Needs funds/).first().waitFor();
     assert.equal((await state()).fundsProven,false);
+    // The summary waits for the customer's key and for the severity.
+    await reviewer.getByText(/customer needs to create a key/).waitFor();
+    await owner.goto(origin+path+"/customer");
+    await button(owner,"Reviews").click();
+    await key(owner,sponsor,true);
+    await row(owner).click();
+    await owner.getByText(/hasn’t sent a bug summary yet/).waitFor();
+    await button(reviewer,"Sync review").click();
+    await button(reviewer,"Write bug summary").click();
+    await reviewer.getByText(/reward isn’t locked, and it may never be/).waitFor();
+    await reviewer.getByLabel("Bug summary for customer").fill(summary);
+    await screenshot(reviewer,"v3-summary-editor");
+    await button(reviewer,"Send summary").click();
+    await button(reviewer,"Write bug summary").waitFor({state:"detached"});
+    await button(owner,"Sync review").click();
+    await button(owner,"Read note").click();
+    await owner.getByText(summary,{exact:true}).waitFor();
+    for (const width of [1280,390]) {
+      await owner.setViewportSize({width,height:900});
+      await layout(owner); await accessible(owner);
+      await screenshot(owner,"v3-summary-"+width);
+    }
+    await owner.setViewportSize({width:1280,height:900});
+    await button(owner,"Funding").click();
     await screenshot(reviewer,"v3-needs-funds");
 
     await owner.getByRole("textbox",{name:"Amount",exact:true}).fill("60");

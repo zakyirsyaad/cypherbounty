@@ -23,8 +23,8 @@ for (const field of ["budget","reward","paid","earnings"]) {
   permissions[field] = readers;
 }
 
-const { report, recommendation } = await envelopeReaders(2);
-Object.assign(permissions, { report, recommendation });
+const { report, note } = await envelopeReaders(2);
+Object.assign(permissions, { report, recommendation: note });
 const result = { cases, permissions };
 if (process.argv.includes("--write")) writeFileSync(target, JSON.stringify(result,null,2)+"\n");
 else assert.deepEqual(result,JSON.parse(readFileSync(target,"utf8")));

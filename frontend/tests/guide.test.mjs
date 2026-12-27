@@ -45,7 +45,7 @@ const next=["Review a High report","Review a Critical report","Add 10 cUSDCMock"
 const fields = {
   Public:["Paid","Private","Private","Private","Private","Private"],
   Customer:["Paid","Private","Inferred: High","Readable","8 cUSDCMock","2 cUSDCMock"],
-  Triager:["Paid","Readable","High","Private","Private","Private"],
+  Triager:["Paid","Readable","Chosen: High","Private","Private","Private"],
   Researcher:["Paid","Readable","Private","Private","Private","2 cUSDCMock"],
 };
 
@@ -83,6 +83,9 @@ test("desktop navigation supports hover, keyboard and direct resource links",asy
   assert.ok(await button(header,"Log in").isVisible());
   assert.equal(await button(header,"Connect wallet").count(),0);
   assert.equal(await link(page.locator("main"),"Browse programs").count(),0);
+  assert.match(await page.locator("main").innerText(),/Zama FHE/);
+  assert.ok(await link(page.locator("main"),"Try the guided demo").isVisible());
+  await page.getByRole("heading",{name:"Why lock an encrypted reward?"}).waitFor();
 
   await researchers.hover();
   await link(nav,"My reports").hover();
@@ -210,9 +213,11 @@ test("the V3 playground shows what the contract picked and what each role can re
   const view = page.locator("main dl dd"), note = page.locator("#trial-note");
   const record = await page.locator("#access table").textContent();
   assert.deepEqual(await page.locator("#access thead th").allTextContents(),["Private data",...Object.keys(fields)]);
-  assert.equal(await page.locator("#access tbody td").count(),32);
+  assert.equal(await page.locator("#access tbody td").count(),36);
   const severityRow = page.locator("#access tbody tr").filter({hasText:/^Severity/});
   assert.equal(await severityRow.getByText("Denied").count(),4);
+  const summaryRow = page.locator("#access tbody tr").filter({hasText:/^Bug summary/});
+  assert.deepEqual(await summaryRow.locator("td").allInnerTexts().then(cells=>cells.map(cell=>/Allowed/.test(cell))),[false,true,true,false]);
   const names = ["Low","Medium","High","Critical"];
   assert.equal(demo.cases.length,12);
   for (const {balance,severity,reward,status,available} of demo.cases) {
@@ -225,7 +230,7 @@ test("the V3 playground shows what the contract picked and what each role can re
     for (const [role,values] of Object.entries({
       Public:["Private","Private","Private","Private"],
       Customer:["Private","Inferred: "+name,amount,available+" cUSDCMock"],
-      Triager:["Readable",name,"Private","Private"],
+      Triager:["Readable","Chosen: "+name,"Private","Private"],
       Researcher:["Readable","Private",locked ? amount : "Private","Private"],
     })) {
       await button(page,role).click();
@@ -360,6 +365,7 @@ test("keyboard focus, anchor navigation, program catalog and BscScan destination
   await link(page,"Skip to receipts").click();
   await page.waitForURL(origin+"/demo#receipts");
   for(const group of examples) {
+    await page.getByText(group.about,{exact:true}).waitFor();
     await follow(page,link(page,short(group.address)+" · Open "+group.title+" escrow on BscScan"),explorer+"/address/"+group.address);
     for(const proof of group.receipts) {
       const list=page.getByRole("list",{name:group.title+" BscScan transactions"});

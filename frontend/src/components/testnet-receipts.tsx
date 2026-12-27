@@ -56,6 +56,7 @@ export function TestnetReceipts() {
     {examples.map(group => <div className={styles.group} key={group.address}>
       <div>
         <h3>{group.title}</h3>
+        <p>{group.about}</p>
         <a className="link" href={explorer+"/address/"+group.address} target="_blank" rel="noopener noreferrer"
           aria-label={short(group.address) + " · Open " + group.title + " escrow on BscScan"}>
           <code>{short(group.address)}</code><ArrowUpRight size={15} aria-hidden/></a>

@@ -9,7 +9,7 @@ import styles from "@/app/overview.module.css";
 
 const roles = {
   Public: "Anyone can check the wallet addresses, timing, payment status and minimum rewards. Minting, wrapping and unwrapping test tokens also reveal those amounts.",
-  Customer: "The customer sets one reward per severity when the program opens. They can match a reward to its severity, but the technical report stays private.",
+  Customer: "The customer sets one reward per severity when the program opens. They can match a reward to its severity. They can’t open the technical report.",
   Triager: "The assigned triager reads the report and sends an encrypted severity. The contract locks the matching reward without showing them the amount.",
   Researcher: "The author reads their report and can reveal the reward once the contract locks it. The customer can’t lower it afterwards.",
 };
@@ -40,17 +40,17 @@ export function RolePreview() {
     </div>
     <div className={styles.receipt}>
       <div className={styles.head}>
-        <h3>Browser V3</h3>
+        <h3>Test payout</h3>
         <a className="link" href={explorer+"/tx/"+payout.transactions.finalizeClaim}
           aria-label={short(payout.transactions.finalizeClaim) + " · Open Browser V3 payout on BscScan"} target="_blank" rel="noopener noreferrer">
           <code>{short(payout.transactions.finalizeClaim)}</code><ArrowUpRight size={15} aria-hidden/>
         </a>
       </div>
-      <p>A test payout made through this web app on BSC Testnet, with a synthetic report and disclosed values.</p>
+      <p>Paid through this web app on BSC Testnet, in the Browser V3 program. The report was synthetic and the values are disclosed.</p>
       <dl aria-label={role + " access"}>
         <div><dt>Claim status</dt><dd className={styles.paid}>Paid</dd></div>
         <Field label="Bug report" value={(researcher || triager) && "Readable"}/>
-        <Field label="Severity" value={triager ? "High" : customer && "Inferred: High"}/>
+        <Field label="Severity" value={triager ? "Chosen: High" : customer && "Inferred: High"}/>
         <Field label="Reward per severity" value={customer && "Readable"}/>
         <Field label="Available balance" value={customer && "8 cUSDCMock"}/>
         <Field label="Reward" value={(customer || researcher) && "2 cUSDCMock"}/>

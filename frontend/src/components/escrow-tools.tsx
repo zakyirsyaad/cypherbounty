@@ -43,7 +43,8 @@ export function PrepareTokens({ onWrapped }: { onWrapped: (amount: string) => vo
       onClick={() => setOpen(!open)}>
       {open ? "Hide test token setup" : "Prepare test tokens"}</button>
     {open && <div className="stack">
-      <p>Mint, approval and wrap amounts are public on BSC Testnet. You receive one cUSDCMock per USDCMock.</p>
+      <p>Mint, approval and wrap amounts are public on BSC Testnet. Wrap more than you plan to deposit, so nobody can
+        read the program balance from them. You receive one cUSDCMock per USDCMock.</p>
       {query.error ? <Retry retry={query.refetch} text="Could not verify the mock token or its wrapper."/> :
         !query.data ? <p role="status">Checking USDCMock…</p> :
         <fieldset className="stack" disabled={busy || fundsBusy(program,project) || query.isFetching}>

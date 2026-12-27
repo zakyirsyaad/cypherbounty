@@ -154,7 +154,7 @@ test("settlement stops repeat funding and refunds but keeps review access separa
   await accessible(page);
 });
 
-test("sponsor prepares only missing test tokens and can reuse the wrapped amount",async t=>{
+test("sponsor prepares only missing test tokens and is told to deposit less than the public wrap",async t=>{
   const page = await open(t);
   await page.setViewportSize({width:320,height:840});
   const code = "0x123456";
@@ -230,12 +230,13 @@ test("sponsor prepares only missing test tokens and can reuse the wrapped amount
   await button(page,"Use approved amount").click();
   await button(page,"Wrap tokens").click();
   const amount = page.getByLabel("Amount",{exact:true});
-  await button(page,"Use wrapped amount").waitFor();
+  // The wrap is public, so the app never suggests depositing the same amount.
+  await page.getByText(/Everyone can see that you wrapped 1.25 cUSDCMock/).waitFor();
+  assert.equal(await button(page,"Use wrapped amount").count(),0);
   assert.equal(await amount.inputValue(),"");
-  await button(page,"Use wrapped amount").click();
-  assert.equal(await amount.inputValue(),"1.25");
+  await amount.fill("1");
   await button(page,"Review deposit").click();
-  await page.getByText(/Deposit 1.25 cUSDCMock/).waitFor();
+  await page.getByText(/Deposit 1 cUSDCMock/).waitFor();
   await page.keyboard.press("Escape");
   await button(page,"Dark mode").click();
   await layout(page); await accessible(page);

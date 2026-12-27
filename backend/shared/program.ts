@@ -88,6 +88,12 @@ export function rewardEnded(state: Award["state"], program: Program, project: Ve
   if (state === "Needs revision" && automatic(project)) return program.phase === "Settled";
   return ["Awaiting authorization", "Eligible", "Needs revision"].includes(state) && !reviewOpen(program);
 }
+/** V3 only. The triager writes to the customer after the severity, with a warning until the reward is locked. */
+export function summaryTiming(state: Award["state"], program: Program, project: Version, consentDeadline: number) {
+  if (!["Awaiting authorization", "Reserving", "Needs revision"].includes(state) || rewardEnded(state, program, project)) return "ready";
+  // Without a valid consent the triager can't set a severity, and only the researcher can renew it.
+  return state === "Awaiting authorization" && consentDeadline > program.timestamp ? "wait" : "early";
+}
 export type KeyRecord = { wallet: Address; armor: string; fingerprint: string; signature: Hex; approval?: Hex };
 export type Registry = { own: KeyRecord | null; reviewer: KeyRecord | null; sponsor?: KeyRecord };
 export type Review = "Submitted" | "In review" | "Accepted" | "Rejected" | "Duplicate" | "Remediated" | "Closed";

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkOpening } from "../src/lib/opening.ts";
+import { checkOpening, wrapHint } from "../src/lib/opening.ts";
 
 const terms = { cap: "40", minimums: ["1", "5", "10", "20"] };
 const check = (table, deposit) => checkOpening(terms, table, deposit);
@@ -29,4 +29,9 @@ test("the deposit must cover one Critical reward", () => {
 test("empty fields are unfinished, not wrong", () => {
   const empty = check(["", "", "", ""], "");
   assert.deepEqual(empty, { rewards: [undefined, undefined, undefined, undefined], deposit: undefined, ready: false });
+});
+
+test("after a public wrap, the opening hint still asks for one Critical reward", () => {
+  assert.match(wrapHint("8", false), /wrapped 8 cUSDCMock\. Deposit less to keep the program balance private\.$/);
+  assert.match(wrapHint("8", true), /Deposit less to keep the program balance private, but enough for one Critical reward\.$/);
 });

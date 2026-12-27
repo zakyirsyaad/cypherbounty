@@ -119,7 +119,8 @@ export async function openReport(report: Report, key: PrivateKey, project = sand
 export async function sealMessage(id: string, vault: Address, sender: Address, recipient: Address,
   version: number, body: Contents, key: PrivateKey, target: KeyRecord) {
   const parsed = contents.safeParse(body);
-  if (!parsed.success) throw new Notice("Check your text, severity and suggested amount.");
+  if (!parsed.success) throw new Notice(body.kind === "recommendation" ?
+    "Check your text, severity and suggested amount." : "Check your text. It may be too short or too long.");
   const publicKey = await verifiedPublicKey(target, recipient, vault);
   const text = JSON.stringify({ id, vault, sender, recipient, version, body: parsed.data });
   return encrypt({ message: await createMessage({ text }), encryptionKeys: [key.toPublic(), publicKey],

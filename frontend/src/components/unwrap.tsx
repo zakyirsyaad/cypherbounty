@@ -45,7 +45,7 @@ export function Unwrap({ max }: { max: string | null }) {
     </form>}
     {review && <Dialog title="Make this amount public?" close={() => setReview(false)}>
       <p>Everyone will see that this wallet converted {value} cUSDCMock. If you convert exactly one reward,
-        they learn what that reward was. You can’t undo this.</p>
+        they learn its amount and can guess how serious the bug was. You can’t undo this.</p>
       <div className="row">
         <button type="button" className="btn secondary" data-initial-focus onClick={() => setReview(false)}>Keep it encrypted</button>
         <button type="button" className="btn" disabled={busy} onClick={convert}>Convert publicly</button>

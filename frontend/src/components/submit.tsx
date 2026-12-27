@@ -16,7 +16,7 @@ import { randomWord, signConsent } from "@/lib/consent";
 import { useProgram, useProject } from "@/lib/use-program";
 import { useReportDraft } from "@/lib/use-report-draft";
 import type { SubmissionAttempt } from "@/lib/seal";
-import { programApi, programPath, sandbox, short, type KeyRecord, type Report } from "@shared/program";
+import { automatic, programApi, programPath, sandbox, short, type KeyRecord, type Report } from "@shared/program";
 
 type Receipt = { id: string; warning?: string };
 
@@ -120,7 +120,8 @@ function Form({ session, secret, reviewer, paused, proven, beforeLock, blocked, 
     }
   }}>
     <div className="notice"><LockKeyhole size={17}/>{readOnly ?
-      `Read-only draft. ${blocked || "The triager’s key is not ready."}` : "Only you and the triager can read this report."}</div>
+      `Read-only draft. ${blocked || "The triager’s key is not ready."}` : "Only you and the triager can read this report." +
+        (automatic(project) ? " If they accept it, they can send the customer a summary of the bug." : "")}</div>
     {attempt && !busy && (lookup === "checking" ? <p role="status">Checking submission…</p> :
       lookup === "offline" ? <div className="between">
         <p role="alert">We couldn’t confirm delivery. Your encrypted draft is still here.</p>

@@ -57,11 +57,11 @@ Program ketiga pada hari yang sama berjalan lewat aplikasi web, bukan lewat pema
 
 Dari severity terkirim sampai `Paid` tercatat 48 detik untuk laporan pertama dan 44 detik untuk laporan kedua. Skrip juga memeriksa setiap POST ke server dan akan gagal jika ada field reward, severity atau nominal. Biaya gas total **0,0012087469 tBNB**, di luar dua kiriman 0,0003 tBNB untuk peneliti dan triager baru. Nominal dan severity di tabel adalah nilai sintetis.
 
-Program tetap `Open` dengan jendela penyelesaian satu hari. Laporan dan kunci publiknya hanya ada di database tempat uji dijalankan. Pada database baru, `npm run web:seed:v3` menampilkan programnya, tetapi triager harus mendaftarkan kunci lagi sebelum program itu menerima laporan.
+Program tetap `Open` dengan jendela penyelesaian satu hari. Laporan dan kunci publiknya hanya ada di database tempat uji dijalankan. Pada database baru, `npm run web:seed:v3` menampilkan programnya, tetapi triager harus mendaftarkan kunci lagi dan customer harus menyetujuinya sebelum program itu menerima laporan.
 
 ## CipherBounty Relay V2
 
-[Manifest Relay](../packages/chain/deployments/bsc-release.json) memuat 22 transaksi, alamat, hash kebijakan, hash creation data, hash runtime, versi ABI dan [commit kontrak](https://github.com/Nant361/CipherBounty/commit/a944dd33c724069373f573f799f8280de8199d43). [Verifier](../scripts/verify-release.mjs) mencocokkan bytecode hasil build dan parameter constructor, memeriksa pengirim, target, urutan operasi, konfirmasi, hasil KMS, pencabutan operator, status akhir dan biaya. Jalankan `npm test` untuk membandingkan hasil kompilasi dengan bytecode di paket TypeScript.
+[Manifest Relay](../packages/chain/deployments/bsc-release.json) memuat 22 transaksi, alamat, hash kebijakan, hash creation data, hash runtime, versi ABI dan [commit kontrak](https://github.com/zakyirsyaad/cypherbounty/commit/a944dd33c724069373f573f799f8280de8199d43). [Verifier](../scripts/verify-release.mjs) mencocokkan bytecode hasil build dan parameter constructor, memeriksa pengirim, target, urutan operasi, konfirmasi, hasil KMS, pencabutan operator, status akhir dan biaya. Jalankan `npm test` untuk membandingkan hasil kompilasi dengan bytecode di paket TypeScript.
 
 | Tahap | Bukti BscScan | Hasil |
 | --- | --- | --- |

@@ -134,6 +134,7 @@ test("a signed report survives rotation, review, remediation, payout eligibility
     await assert.rejects(note(feedback,d.record),{status:400});
     await note(feedback,a.record);
     await decision("Accepted",3);
+    await assert.rejects(note({kind:"brief",text:"Synthetic summary."},d.record),{name:"ZodError"});
     await note(suggestion,d.record);
     await assert.rejects(note(suggestion,d.record),{status:409});
     const inbox = await context(next), owner = await context(sponsor), writer = await context(author);

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { encodeAbiParameters, encodeEventTopics, parseAbiParameters, zeroHash } from "viem";
 import { programEscrowAbi } from "../../backend/packages/chain/src/abiV3.ts";
-import { awardLabel, fundsBusy, programBusy, rewardEnded } from "../../backend/shared/program.ts";
+import { awardLabel, fundsBusy, programBusy, rewardEnded, summaryTiming } from "../../backend/shared/program.ts";
 import { settlement } from "../src/lib/transactions.ts";
 import { rewardAction } from "../src/lib/award-summary.ts";
 import { parseProgramView } from "../src/lib/program-location.ts";
@@ -79,4 +79,22 @@ test("the researcher dashboard offers a V3 claim while the customer funds the pr
   assert.equal(rewardAction(report, v2, at("Intake closed", { timestamp: 300 }), "Needs revision"), "Window ended");
   assert.equal(rewardAction({ state: "Submitted" }, v3, at("Open"), undefined), undefined);
   assert.equal(rewardAction(report, v3, undefined, "Reserved"), "Check reward");
+});
+
+const timing = (state, program = at("Open"), deadline = 200) => summaryTiming(state, program, v3, deadline);
+
+test("the bug summary waits for the severity while the researcher can still be paid", () => {
+  assert.equal(timing("Awaiting authorization"), "wait");
+  assert.equal(timing("Awaiting authorization", at("Intake closed", { refundAfter: 101 })), "wait");
+});
+
+test("an expired consent or a closed review window doesn't hold the summary back", () => {
+  assert.equal(timing("Awaiting authorization", at("Open"), 100), "early");
+  assert.equal(timing("Awaiting authorization", at("Intake closed", { refundAfter: 100 })), "ready");
+});
+
+test("the triager is warned until the reward is locked or can't be locked any more", () => {
+  for (const state of ["Reserving", "Needs revision"]) assert.equal(timing(state), "early", state);
+  for (const state of ["Reserved", "Paying", "Paid", "Reconcile"]) assert.equal(timing(state), "ready", state);
+  assert.equal(timing("Needs revision", at("Settled")), "ready");
 });

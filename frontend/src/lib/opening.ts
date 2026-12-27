@@ -29,3 +29,9 @@ export function checkOpening({ minimums, cap }: Pick<Policy, "minimums" | "cap">
   return { rewards, deposit: shortfall,
     ready: [...table, deposit].every(Boolean) && !shortfall && rewards.every(problem => !problem) };
 }
+
+/** The wrap is public, so an equal deposit would publish the balance. */
+export function wrapHint(wrapped: string, opening: boolean) {
+  return "Everyone can see that you wrapped " + wrapped + " cUSDCMock. Deposit less to keep the program balance private" +
+    (opening ? ", but enough for one Critical reward." : ".");
+}
