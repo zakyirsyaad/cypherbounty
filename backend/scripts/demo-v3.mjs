@@ -37,6 +37,10 @@ const playground = runTest("test_PlaygroundCasesV3");
 const columns = caseFields.map(playground);
 assert.ok(columns.every(values => values.length === 12));
 const cases = columns[0].map((_, i) => Object.fromEntries(caseFields.map((field, column) => [field, Number(columns[column][i])])));
+// The playground looks up every severity for every balance.
+for (const balance of new Set(cases.map(item => item.balance))) {
+  assert.deepEqual(cases.filter(item => item.balance === balance).map(item => item.severity), [0, 1, 2, 3]);
+}
 for (const { balance, reward, status, available } of cases) {
   assert.deepEqual([status, available], reward <= balance ? [reserved, balance - reward] : [needsFunds, balance]);
 }
