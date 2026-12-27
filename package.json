@@ -60,7 +60,7 @@
     "benchmark": "npm run forge:setup && cd backend && node --import tsx scripts/benchmark.mjs",
     "benchmark:live": "node --import tsx backend/scripts/benchmark.mjs --live",
     "test:benchmark": "node --import tsx --test backend/tests/benchmark.test.mjs",
-    "test:client": "node --import tsx --test backend/packages/chain/src/*.test.ts",
+    "test:client": "node --import tsx --test backend/packages/chain/src/*.test.ts backend/tests/testnet-steps.test.mjs",
     "test": "npm run build && (cd backend && forge fmt --check contracts) && npm run test:contracts && npm run demo:v2 && npm run test:privacy && npm run test:client && npm run test:benchmark",
     "test:fork": "npm run forge:setup && cd backend && FOUNDRY_PROFILE=bsc forge test --threads 1 -vv",
     "test:relayer": "npm run forge:setup && cd backend && node --import tsx scripts/check-zama.ts",
@@ -69,6 +69,9 @@
     "testnet:deploy": "npm run build && node --import tsx backend/scripts/testnet.ts deploy",
     "testnet:fund": "npm run build && node --import tsx backend/scripts/testnet.ts fund",
     "testnet:claim": "npm run build && node --import tsx backend/scripts/testnet.ts claim",
+    "testnet:v3:check": "npm run build && tsx --tsconfig frontend/tsconfig.json backend/scripts/testnet-v3.mjs check",
+    "testnet:v3:prepare": "npm run build && tsx --tsconfig frontend/tsconfig.json backend/scripts/testnet-v3.mjs prepare",
+    "testnet:v3:run": "npm run build && tsx --tsconfig frontend/tsconfig.json backend/scripts/testnet-v3.mjs run",
     "testnet:verify": "npm run build && node --import tsx backend/scripts/verify-demo.ts",
     "testnet:verify:web": "node --import tsx backend/scripts/verify-web.ts",
     "testnet:verify:lab": "tsx --tsconfig frontend/tsconfig.json backend/scripts/verify-lab.mjs",
@@ -97,6 +100,8 @@
     "test:web:roles": "tsx --tsconfig frontend/tsconfig.json --test --test-concurrency=1 frontend/tests/roles.test.mjs frontend/tests/my-work.test.mjs frontend/tests/customer-home.test.mjs frontend/tests/triage-home.test.mjs frontend/tests/research-home.test.mjs",
     "test:web:smoke": "tsx --tsconfig frontend/tsconfig.json --test --test-concurrency=1 frontend/tests/api.test.mjs frontend/tests/programs.test.mjs",
     "testnet:verify:release": "tsx --tsconfig frontend/tsconfig.json backend/scripts/verify-release.mjs",
-    "web:seed:release": "npm run testnet:verify:release -- --seed"
+    "web:seed:release": "npm run testnet:verify:release -- --seed",
+    "testnet:verify:v3": "tsx --tsconfig frontend/tsconfig.json backend/scripts/verify-v3.mjs",
+    "web:seed:v3": "npm run testnet:verify:v3 -- --seed"
   }
 }

@@ -1,4 +1,3 @@
-import { setTimeout as delay } from "node:timers/promises";
 import { node } from "@zama-fhe/sdk/node";
 import {
   createWalletClient, encodeFunctionData, isAddressEqual, parseEther, parseEventLogs, zeroHash,
@@ -6,7 +5,8 @@ import {
 } from "viem";
 import { bscTestnet as chain } from "viem/chains";
 import { awardConsentTypedData, createEscrow, parseAmount, programEscrowAbi as abi } from "../packages/chain/src/index.ts";
-import { assets, ensure, rpc, setup, token, transport, usdc } from "./bsc-demo.ts";
+import { assets, rpc, setup, token, transport, usdc } from "./bsc-demo.ts";
+import { ensure, waitForZama } from "./testnet-steps.ts";
 
 type Demo = Awaited<ReturnType<typeof setup>>;
 type Client = ReturnType<typeof createEscrow>;
@@ -14,18 +14,6 @@ const funding = "100";
 const deposit = parseAmount(funding);
 const operations = { Fund: 1, Reserve: 2, Claim: 3 } as const;
 type Operation = keyof typeof operations;
-
-async function waitForZama<T>(action: () => Promise<T>): Promise<T> {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return await action();
-    } catch (error) {
-      if (attempt === 6) throw error;
-      console.log("Waiting for Zama", attempt, error instanceof Error ? error.name : "pending");
-      await delay(5000);
-    }
-  }
-}
 
 async function finalize(demo: Demo, client: Client, op: Operation, receipt: TransactionReceipt) {
   const { state, step } = demo;

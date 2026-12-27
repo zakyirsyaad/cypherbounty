@@ -45,6 +45,21 @@ npm run testnet:claim
 
 Perintah `claim` juga menyiapkan gas 0,0001 tBNB untuk triager dan 0,0005 tBNB untuk penerima dari akun sponsor. Script memakai satu escrow dan satu reward per sesi lokal. Hash tiap transaksi disimpan ke `run.json` di direktori akun sebelum broadcast. Eksekusi ulang memeriksa receipt yang sama. Jika hash belum ditemukan, periksa jaringan dan nonce sebelum mengambil tindakan. Jangan menghapus riwayat untuk mengulangi transfer. Jika relayer tertunda, jalankan kembali perintah yang terhenti untuk melanjutkan finalisasi. Manifest publik tetap mengacu pada demo awal.
 
+## Menjalankan alur V3
+
+```sh
+npm run testnet:v3:check
+```
+
+Perintah `check` menjalankan deploy, pembukaan, otorisasi dan klaim lewat `eth_simulateV1` pada state BSC Testnet terbaru. Enkripsi memakai relayer testnet dan verifier input Zama yang asli. Wallet dibuat di memori, tanpa gas dan tanpa siaran transaksi. Simulasi tidak punya bukti KMS, jadi hasil dua `finalize` diganti dengan penulisan slot storage. Karena itu `check` tidak membuktikan finalisasi. Pada 27 Desember 2026 semua langkah lolos dengan total 7.774.629 gas.
+
+```sh
+npm run testnet:v3:prepare
+npm run testnet:v3:run
+```
+
+Perintah `prepare` membuat tiga akun uji di direktori V1 jika belum ada, lalu mencetak alamat dan saldonya. **Perintah `run` menyiarkan transaksi ke chain 97** dari deploy sampai satu reward `Paid`. Sponsor membutuhkan minimal 0,003 tBNB. Penerima tidak butuh gas karena sponsor yang mengirim klaim. Hash disimpan ke `run-v3.json` sebelum siaran dan pemanggilan ulang melanjutkan transaksi yang sama.
+
 ## Alur dana di BSC Testnet
 
 Konfigurasi [aset uji Zama](https://www.zama.org/post/zama-developer-program-mainnet-season-6-build-confidential-finance-on-bnb-chain) menggunakan [USDCMock](https://testnet.bscscan.com/address/0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC) dan [cUSDCMock](https://testnet.bscscan.com/address/0xbD875FBC6048461f703691793049Da082CeF9e78). Script memeriksa chain 97, antarmuka ERC-7984, simbol, enam desimal, aset dasar dan rasio 1 banding 1. Sponsor menjadi `owner` saat deploy. Alamat triager awal, batas per reward dalam unit terkecil, masa penyelesaian dalam detik dan hash kebijakan publik ditetapkan saat deploy.
@@ -73,7 +88,7 @@ Skenario fork memulai dengan 100 token. Deposit 101 gagal, deposit 100 berhasil,
 
 `operationOf(awardId)` memberi operasi yang tertunda untuk satu reward. `operations(id)` mengembalikan 0 setelah operasi selesai atau diganti. `fundsProven()` bernilai true hanya jika tidak ada percobaan penguncian atau refund setelah bukti terakhir dan `unfundedAwards()` nol. [Klien V3](../packages/chain/src/escrowV3.ts) menyediakan `prepareOpening`, `prepareAward`, `prepareFunding`, `prepareFinalization` dan `decryptAmounts`.
 
-Biaya FHE pada simulator lokal, diukur oleh `test_HomomorphicCostStaysWithinProtocolLimits`. Batas yang dipakai tes adalah 20.000.000 HCU per transaksi dan 5.000.000 HCU berurutan. Angka di jaringan publik belum diukur.
+Biaya FHE pada simulator lokal, diukur oleh `test_HomomorphicCostStaysWithinProtocolLimits`. Batas yang dipakai tes adalah 20.000.000 HCU per transaksi dan 5.000.000 HCU berurutan. Kontrak `HCULimit` di BSC Testnet memakai dua batas yang sama saat dibaca pada 27 Desember 2026.
 
 | Fungsi | HCU per transaksi | HCU berurutan |
 | --- | --- | --- |

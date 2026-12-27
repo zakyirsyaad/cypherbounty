@@ -16,6 +16,9 @@ function checkPermissions(path: string, directory: boolean) {
 
 export function demoAccounts(init = false) {
   const path = join(demoHome, "test-only.json");
+  if (!init && !existsSync(path)) {
+    throw new Error("No demo wallets on this machine. Restore the saved account file or run prepare");
+  }
   if (init) mkdirSync(demoHome, { recursive: true, mode: 0o700 });
   checkPermissions(demoHome, true);
   if (init && !existsSync(path)) {
