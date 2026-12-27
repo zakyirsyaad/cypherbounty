@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
-import { reviewOpen, sandbox, type Report } from "@shared/program";
+import { automatic, reviewOpen, sandbox, type Report } from "@shared/program";
 import { errorLabel } from "@/lib/api";
 import { useAwardSummary } from "@/lib/award-summary";
 import { useReports } from "@/lib/use-reports";
@@ -17,7 +17,8 @@ import { useActions } from "./transactions";
 const tabs = ["Overview", "Report inbox", "Authorizations", "Review history", "Encryption"] as const;
 type Tab = typeof tabs[number];
 const authorizationFilters = ["All", "Ready to authorize", "Waiting for consent"] as const;
-type AuthorizationFilter = typeof authorizationFilters[number];
+const lockFilters = ["All", "Ready to lock", "Waiting for consent", "Waiting for funds"] as const;
+type AuthorizationFilter = typeof authorizationFilters[number] | typeof lockFilters[number];
 
 export function TriagerDashboard({ legacy }: { legacy: boolean }) {
   const { session, program } = useActions();
@@ -30,12 +31,20 @@ export function TriagerDashboard({ legacy }: { legacy: boolean }) {
   const reports = useReports(session, "inbox");
   const rows = reports.error ? undefined : reports.data;
   const reviewable = reviewOpen(program);
-  const awards = useAwardSummary(project.address, account, reviewable ? rows : undefined);
-  const pending = !reviewable ? [] : awards.error || !awards.data ? undefined :
-    rows?.filter(report => awards.data[report.id] === "Awaiting authorization");
-  const validConsent = (report: Report) => !!report.consent && report.consent.deadline > program.timestamp;
-  const ready = pending?.filter(validConsent);
-  const waiting = pending?.filter(report => !validConsent(report));
+  const v3 = automatic(project);
+  // A V3 reward can still wait for a proof or for funds after the review window.
+  const unsettled = reviewable || (v3 && program.phase === "Intake closed");
+  const awards = useAwardSummary(project.address, account, unsettled ? rows : undefined);
+  function progress(report: Report): AuthorizationFilter | undefined {
+    const state = awards.data?.[report.id];
+    if (v3 && state === "Reserving") return "Ready to lock";
+    if (v3 && state === "Needs revision") return "Waiting for funds";
+    if (state !== "Awaiting authorization" || !reviewable) return;
+    if (!report.consent || report.consent.deadline <= program.timestamp) return "Waiting for consent";
+    return v3 ? "Ready to lock" : "Ready to authorize";
+  }
+  const pending = !unsettled ? [] : awards.error || !awards.data ? undefined : rows?.filter(progress);
+  const filters: readonly AuthorizationFilter[] = v3 ? lockFilters : authorizationFilters;
   const fresh = rows?.filter(report => report.state === "Submitted");
   const reviewing = rows?.filter(report => report.state === "In review");
   const resolved = rows?.filter(report => inboxGroup(report.state) === "Resolved");
@@ -56,7 +65,7 @@ export function TriagerDashboard({ legacy }: { legacy: boolean }) {
   }
   const reportStatus = reports.error ? <Retry retry={reports.refetch} text={errorLabel(reports.error)}/> :
     !rows ? <p role="status">Loading encrypted reports…</p> : null;
-  const authorizationStatus = !reviewable || !rows ? null : awards.error ?
+  const authorizationStatus = !unsettled || !rows ? null : awards.error ?
     <Retry retry={awards.refetch} text="Could not verify reward authorizations."/> :
     !pending ? <p role="status">Checking reward authorizations…</p> : null;
   const empty = <Empty title={blocked?.label ?? "No reports yet"}
@@ -67,8 +76,8 @@ export function TriagerDashboard({ legacy }: { legacy: boolean }) {
   const queue = [
     { label: "New reports", count: fresh?.length, open: () => select("Report inbox", "New") },
     { label: "In review", count: reviewing?.length, open: () => select("Report inbox", "In review") },
-    { label: "Ready to authorize", count: ready?.length, open: () => select("Authorizations", "All", "Ready to authorize") },
-    { label: "Waiting for consent", count: waiting?.length, open: () => select("Authorizations", "All", "Waiting for consent") },
+    ...filters.filter(name => name !== "All").map(name => ({ label: name,
+      count: pending?.filter(report => progress(report) === name).length, open: () => select("Authorizations", "All", name) })),
   ].filter(item => item.count);
 
   return <RoleLayout label="Triager tools" items={tabs.map(label => ({
@@ -92,7 +101,7 @@ export function TriagerDashboard({ legacy }: { legacy: boolean }) {
           {program.keyRegistered ? "View fingerprint" : "Set up encryption"}
         </button></div>
       </section>}
-      {program.phase === "Intake closed" && reviewable && <p>The customer must reserve rewards before{" "}
+      {program.phase === "Intake closed" && reviewable && <p>{v3 ? "Set the severity of accepted reports" : "The customer must reserve rewards"} before{" "}
         {new Date(program.refundAfter * 1000).toLocaleString("en-GB", { timeZoneName: "short" })}.</p>}
       {reportStatus}
       {authorizationStatus}
@@ -124,19 +133,19 @@ export function TriagerDashboard({ legacy }: { legacy: boolean }) {
       if (tab === "Authorizations") {
         if (!pending) return authorizationStatus;
         if (!pending.length) return <Empty title="No pending authorizations" action={inbox}>
-          {reviewable ? "Accepted reports appear here until you authorize the researcher’s wallet." :
-            "The reservation window has ended. You can still review reports."}
+          {!reviewable ? "The " + (v3 ? "review" : "reservation") + " window has ended. You can still review reports." : v3 ?
+            "Accepted reports appear here until you set the severity and the reward is locked." :
+            "Accepted reports appear here until you authorize the researcher’s wallet."}
         </Empty>;
-        const filtered = authorization === "All" ? pending :
-          authorization === "Ready to authorize" ? ready : waiting;
+        const filtered = authorization === "All" ? pending : pending.filter(report => progress(report) === authorization);
         return <>
           <div className="row" role="group" aria-label="Filter authorizations">
-            {authorizationFilters.map(scope => <button key={scope} type="button"
+            {filters.map(scope => <button key={scope} type="button"
               className={scope === authorization ? "btn" : "btn secondary"}
               aria-pressed={scope === authorization} onClick={() => setAuthorization(scope)}>{scope}</button>)}
           </div>
-          {filtered?.length ? <InboxReports key={tab} session={session} secret={secret} reports={filtered}
-            hint={report => validConsent(report) ? "Ready to authorize" : "Waiting for consent"}/> :
+          {filtered.length ? <InboxReports key={tab} session={session} secret={secret} reports={filtered}
+            hint={report => progress(report) ?? ""}/> :
             <p role="status">No reports match this filter.</p>}
         </>;
       }

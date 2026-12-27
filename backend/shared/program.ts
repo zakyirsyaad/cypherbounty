@@ -1,8 +1,11 @@
 import { formatUnits, getAddress, keccak256, toHex, type Address, type Hex, parseAbi, verifyMessage } from "viem";
 import deployment from "@chain/deployments/bsc-testnet.json";
 import { programEscrowAbi } from "@chain/src/abiV2";
+import { programEscrowAbi as v3Abi } from "@chain/src/abiV3";
 
+// V1, V2 and V3 share these getters and events. Functions that only V3 has need escrowV3At.
 export const escrowAt = (address: Address) => ({ address, abi: programEscrowAbi } as const);
+export const escrowV3At = (address: Address) => ({ address, abi: v3Abi } as const);
 export const escrow = escrowAt(getAddress(deployment.vault));
 export const token = getAddress(deployment.token);
 export const owner = getAddress(deployment.accounts.sponsor);
@@ -19,8 +22,11 @@ export const short = (id: string) => id.slice(0,6) + "…" + id.slice(-4);
 export const display = (value: bigint) => formatUnits(value, 6);
 export const days = (seconds: number) => seconds === 300 ? "5 minutes (demo)" :
   seconds === 86400 ? "1 day" : seconds / 86400 + " days";
+// Same order as the severity index in ProgramEscrowV3.
+export const severities = ["Low", "Medium", "High", "Critical"] as const;
+export type PerSeverity<T> = [T, T, T, T];
 export type Policy = {
-  version?: 2;
+  version?: 2 | 3; minimums?: PerSeverity<string>;
   title: string; description: string; scope: string[]; rules: string;
   triager: Address; cap: string; settlement: number;
 };
@@ -29,6 +35,10 @@ export type Project = Policy & {
   keyApproved?: boolean;
   initialTriager?: Address; triagerEpoch?: number; nominee?: Address;
 };
+/** V2 and V3 can replace their triager. */
+export const rotates = ({ version }: Pick<Policy, "version">) => version === 2 || version === 3;
+/** In V3 the contract picks and locks the reward. In V1 and V2 the customer enters it. */
+export const automatic = ({ version }: Pick<Policy, "version">) => version === 3;
 export const sandbox: Project = {
   address: escrow.address, owner, triager, title, cap: "100", settlement: 172800,
   description: "A testnet program for private reports and encrypted rewards on BNB Smart Chain.",
@@ -47,19 +57,37 @@ export function programApi(project: Project, path = "program") {
 export const phases = ["Draft", "Open", "Intake closed", "Settled"] as const;
 export const statuses = ["Awaiting authorization", "Eligible", "Reserving", "Needs revision",
   "Reserved", "Paying", "Paid", "Reconcile"] as const;
-export const operations = ["None", "Deposit", "Reservation", "Claim", "Refund"] as const;
+export const operations = ["None", "Deposit", "Reservation", "Claim", "Refund", "Opening", "Funds proof"] as const;
 export type Activity = { hash: Hex; block: string; logIndex: number; action: string; outcome: string };
 export type Program = {
   project?: Project;
   phase: typeof phases[number]; block: string; cap: string; settlement: number; refundAfter: number;
-  keyRegistered?: boolean; keyApproved?: boolean;
+  keyRegistered?: boolean; keyApproved?: boolean; fundsProven?: boolean;
   pending: null | { id: string; operation: string; award: Hex }; timestamp: number;
 };
 export function reviewOpen(program: Program) {
   return program.phase === "Open" ||
     (program.phase === "Intake closed" && program.timestamp < program.refundAfter);
 }
-export type Award = { id: Hex; state: typeof statuses[number]; recipient: Address };
+export type Award = {
+  id: Hex; state: typeof statuses[number]; recipient: Address;
+  /** V3 only. Each award waits for its own proof. */
+  operation?: { id: string; operation: string } | null;
+};
+type Version = Pick<Policy, "version">;
+/** V3 reuses the "Needs revision" position for a fixed reward that the balance did not cover. */
+export const awardLabel = (state: Award["state"], project: Version) =>
+  state === "Needs revision" && automatic(project) ? "Needs funds" : state;
+/** V1 and V2 hold one operation per program. In V3 awards never wait for the customer's operation. */
+export const programBusy = (program: Program, project: Version) => !!program.pending && !automatic(project);
+/** The contract lets a new customer operation replace an unanswered funds proof. */
+export const fundsBusy = (program: Program, project: Version) =>
+  !!program.pending && !(automatic(project) && program.pending.operation === "Funds proof");
+/** No funds can be locked for this award any more. */
+export function rewardEnded(state: Award["state"], program: Program, project: Version) {
+  if (state === "Needs revision" && automatic(project)) return program.phase === "Settled";
+  return ["Awaiting authorization", "Eligible", "Needs revision"].includes(state) && !reviewOpen(program);
+}
 export type KeyRecord = { wallet: Address; armor: string; fingerprint: string; signature: Hex; approval?: Hex };
 export type Registry = { own: KeyRecord | null; reviewer: KeyRecord | null; sponsor?: KeyRecord };
 export type Review = "Submitted" | "In review" | "Accepted" | "Rejected" | "Duplicate" | "Remediated" | "Closed";
@@ -82,7 +110,7 @@ export const approvalStatement = (project: Project, fingerprint: string, ownerLa
   "Approve this triager key for CipherBounty reports.", "BSC Testnet (97)",
   "Escrow " + project.address, ownerLabel + " " + project.owner,
   "Triager " + project.triager, "Fingerprint " + fingerprint,
-  ...(project.version === 2 ? ["Triager epoch " + project.triagerEpoch] : []),
+  ...(rotates(project) ? ["Triager epoch " + project.triagerEpoch] : []),
 ].join("\n");
 
 // Stored approvals predate the Customer label. New approvals always use the current statement.

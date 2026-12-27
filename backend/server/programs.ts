@@ -6,7 +6,7 @@ import { createReceiptReader, dataSeedUrl } from "@chain/src/history";
 import { deploymentData } from "@shared/deployment";
 import { chain } from "@shared/network";
 import { policyHash, policySchema } from "@shared/policy";
-import { escrowAt, sandbox, type Policy, type Project } from "@shared/program";
+import { escrowAt, rotates, sandbox, type Policy, type Project } from "@shared/program";
 import { snapshot } from "./chain";
 import { db } from "./db";
 import { json, Problem, rateLimit } from "./request";
@@ -25,7 +25,7 @@ function fromRow(row: Row): Project {
   const policy = policySchema(owner).parse(row.policy);
   if (policyHash(owner, policy) !== row.policy_hash) throw new Problem(503, "Program policy does not match the registry.");
   return { ...policy, address: getAddress(row.vault), owner, runtimeHash: row.runtime_hash, keyApproved: row.key_approved,
-    ...(policy.version === 2 ? { initialTriager: policy.triager, triager: row.active_triager ?? policy.triager,
+    ...(rotates(policy) ? { initialTriager: policy.triager, triager: row.active_triager ?? policy.triager,
       triagerEpoch: Number(row.triager_epoch), nominee: row.nominee ?? undefined } : {}),
     policyHash: row.policy_hash, firstBlock: row.first_block, deployHash: row.deployment_hash };
 }
@@ -56,7 +56,7 @@ export async function confirmedRoles(project: Project, rpc = chain) {
 }
 
 export async function syncRoles(project: Project, rpc = chain) {
-  if (project.version !== 2) return project;
+  if (!rotates(project)) return project;
   const roles = await confirmedRoles(project, rpc);
   const result = await db.query<Row>(
     `UPDATE programs SET active_triager=$2, triager_epoch=$3, nominee=$4, role_block=greatest(role_block,$5),
@@ -118,7 +118,7 @@ export async function verifyDeployment(owner: Address, policy: Policy, hash: Hex
   }
   const project: Project = { ...policy, address, owner, policyHash: policyHash(owner, policy),
     deployHash: hash, firstBlock: receipt.blockNumber.toString(), runtimeHash: keccak256(code), keyApproved: false };
-  if (policy.version === 2) {
+  if (rotates(policy)) {
     const { triager, triagerEpoch, nominee } = await confirmedRoles(project, rpc);
     Object.assign(project, { initialTriager: policy.triager, triager, triagerEpoch, nominee });
   }
@@ -137,9 +137,9 @@ export async function registerProgram(owner: Address, data: unknown, verify = ve
 
 // Both the signed-in route and the local demo import run verifyDeployment first.
 export async function storeVerifiedProgram(project: Project) {
-  const { owner, deployHash: hash, title, description, scope, rules, cap, settlement, triager } = project;
+  const { owner, deployHash: hash, title, description, scope, rules, cap, settlement, triager, minimums } = project;
   const policy = { title, description, scope, rules, cap, settlement, triager: project.initialTriager ?? triager,
-    version: project.version };
+    version: project.version, ...(minimums && { minimums }) };
   if (policyHash(owner, policy) !== project.policyHash) throw new Problem(409, "Policy mismatch.");
   const inserted = await db.query(
     `INSERT INTO programs(vault,sponsor,policy,policy_hash,deployment_hash,first_block,runtime_hash,active_triager,triager_epoch,nominee)

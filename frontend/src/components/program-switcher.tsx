@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { programPath, short, type Project } from "@shared/program";
+import { programPath, rotates, short, type Project } from "@shared/program";
 import { useCatalog, useProject, ProjectContext, useProgram } from "@/lib/use-program";
 import { rememberProgram } from "@/lib/program-memory";
 import { loginForAssignment, roleFor, roleNames } from "@/lib/roles";
@@ -21,8 +21,8 @@ function useRememberProgram(project: Project, available: boolean) {
 }
 
 export function SelectedProgram({ project, publicPage, composing, children }: Selection) {
-  useRememberProgram(project,project.version !== 2 || !!publicPage);
-  if (project.version === 2) return <CurrentAssignment project={project} publicPage={publicPage} composing={composing}>{children}</CurrentAssignment>;
+  useRememberProgram(project,!rotates(project) || !!publicPage);
+  if (rotates(project)) return <CurrentAssignment project={project} publicPage={publicPage} composing={composing}>{children}</CurrentAssignment>;
   return <ProjectContext.Provider key={project.address} value={project}>{children}</ProjectContext.Provider>;
 }
 

@@ -2,7 +2,13 @@
 
 [English](README.md) · [Panduan juri](frontend/docs/judges.md) · [Kesiapan mainnet](backend/docs/readiness.md)
 
-CipherBounty memisahkan isi laporan bug dari pembayaran reward. Researcher mengenkripsi laporan untuk dirinya dan triager. Customer menerima rekomendasi terpisah, lalu mencadangkan reward dengan Zama FHE. Researcher bisa memeriksa nominal yang diterima. Pengunjung bisa memeriksa status pembayaran di BSC Testnet.
+CipherBounty memisahkan isi laporan bug dari pembayaran reward. Researcher mengenkripsi laporan untuk dirinya dan triager. Researcher bisa memeriksa nominal yang diterima. Pengunjung bisa memeriksa status pembayaran di BSC Testnet.
+
+[Escrow V3](backend/contracts/src/ProgramEscrowV3.sol) menghitung reward dari dua input terenkripsi dengan Zama FHE. Customer menetapkan reward untuk tiap tingkat keparahan saat program dibuka. Triager kemudian hanya mengirim tingkat keparahan terenkripsi. Kontrak memilih reward lalu menguncinya secara penuh, atau menandainya menunggu dana. Jika saldo menutup reward itu, customer tidak bisa menahannya. Kedua input tidak pernah dipublikasikan.
+
+Sebelum laporan pertama, kontrak juga membuktikan bahwa tiap reward memenuhi minimum publiknya dan saldo cukup untuk satu reward Critical.
+
+Program baru memakai V3. Pada 27 Desember 2026 [satu program V3](https://testnet.bscscan.com/address/0xa840917B42093bD7b523f42420f3d29A1Ba5Cb7E) berjalan di BSC Testnet dari deploy sampai [satu reward dibayar](https://testnet.bscscan.com/tx/0x82ff5f0ec0f1afc33b43d6bbc37dd98390ad6a826d9316b17b4824b1fb8d51ad). [Program kedua](https://testnet.bscscan.com/address/0x42501b9FFD94887EF58659C356bB1f3edBA8Fc10) menahan satu reward Critical sampai customer menambah dana, membayarnya penuh, lalu mengembalikan sisanya. Periksa keduanya dengan `npm run testnet:verify:v3`. Bukti testnet lain di bawah berasal dari V1 dan V2, tempat customer mengisi nominal tiap reward dan kontrak memeriksanya terhadap saldo terenkripsi.
 
 **Demo khusus chain 97 dengan cUSDCMock dan laporan sintetis.** Frontend dan PostgreSQL dijalankan lokal. Kontrak belum diaudit independen. Jangan gunakan dana mainnet, kunci produksi atau laporan kerentanan nyata.
 
@@ -32,6 +38,7 @@ npm ci --ignore-scripts --no-audit --no-fund
 npm run web:db
 npm run web:seed:lab
 npm run web:seed:release
+npm run web:seed:v3
 npm run web:index
 npm run web:build
 npm run web:start
@@ -59,16 +66,16 @@ Nominal sintetis itu sengaja dicantumkan dari hasil dekripsi oleh wallet yang be
 
 ## Cara kerjanya
 
-- **Satu escrow per program.** Aplikasi mencocokkan transaksi pembuatan, bytecode dan komitmen kebijakan sebelum mendaftarkan program. Program baru menggunakan V2. V1 tetap didukung tanpa mengubah kontrak yang sudah berjalan.
+- **Satu escrow per program.** Aplikasi mencocokkan transaksi pembuatan, bytecode dan komitmen kebijakan sebelum mendaftarkan program. Program baru menggunakan V3. V1 dan V2 tetap didukung tanpa mengubah kontrak yang sudah berjalan.
 - **Laporan privat.** Browser memakai OpenPGP untuk judul, severity, catatan dan lampiran. Kunci triager diverifikasi terhadap wallet dan persetujuan customer. Setelah rotasi, penulis memilih laporan yang akan dibagikan ulang.
-- **Pembayaran.** Triager mengotorisasi penerima berdasarkan persetujuan EIP-712. Kontrak memeriksa nominal positif, batas dan anggaran secara terenkripsi. Setiap perpindahan dana menunggu finalisasi dengan bukti Zama. Hanya transfer penuh yang menjadi `Paid`.
+- **Pembayaran.** Triager mengotorisasi penerima berdasarkan persetujuan EIP-712. Di V3 triager juga mengirim tingkat keparahan terenkripsi dan kontrak langsung mengunci reward dari tabel milik customer. Di V1 dan V2 customer mengisi nominal, lalu kontrak memeriksa nominal positif, batas dan anggaran secara terenkripsi. Setiap perpindahan dana menunggu finalisasi dengan bukti Zama. Hanya transfer penuh yang menjadi `Paid`.
 - **Setelah review.** Customer bisa mencatat PR GitHub yang sudah digabung. Researcher dapat mengonfirmasi perbaikan dan memilih untuk menghitung payout dalam total privat per program. Ringkasan publik perlu dua persetujuan untuk revisi yang sama dan langkah terbit tersendiri.
 
-Alamat wallet, waktu, status, keikutsertaan reputasi, batas reward dan jumlah token saat wrapping tetap terlihat. API mengetahui metadata laporan. Mengganti triager tidak menghapus file lama di perangkat orang lain. [Diagram dan tabel akses](backend/docs/architecture.md) menjelaskan batas tiap lapisan.
+Alamat wallet, waktu, status, keikutsertaan reputasi, minimum dan batas reward, serta jumlah token saat wrapping dan unwrapping tetap terlihat. Reward yang menunggu dana memberi tahu publik bahwa nominalnya melebihi saldo. API mengetahui metadata laporan. Mengganti triager tidak menghapus file lama di perangkat orang lain. [Diagram dan tabel akses](backend/docs/architecture.md) menjelaskan batas tiap lapisan.
 
 ## Verifikasi
 
-Pasang [Foundry](https://getfoundry.sh/introduction/installation/) dan Chrome untuk rangkaian tes lengkap. Jalankan dari root setelah setup di atas. `npm test` membandingkan ABI dan bytecode kedua versi dengan build Solidity 0.8.30. [CI](.github/workflows/ci.yml) menggunakan Forge 1.7.1, Node 22, PostgreSQL dan browser dengan identitas sementara.
+Pasang [Foundry](https://getfoundry.sh/introduction/installation/) dan Chrome untuk rangkaian tes lengkap. Jalankan dari root setelah setup di atas. `npm test` membandingkan ABI dan bytecode ketiga versi dengan build Solidity 0.8.30. [CI](.github/workflows/ci.yml) menggunakan Forge 1.7.1, Node 22, PostgreSQL dan browser dengan identitas sementara.
 
 | Perintah | Pemeriksaan |
 | --- | --- |
@@ -76,6 +83,7 @@ Pasang [Foundry](https://getfoundry.sh/introduction/installation/) dan Chrome un
 | `npm run demo:v2` | Mencocokkan hasil simulasi kontrak dengan angka dan status pada guided demo |
 | `npm run test:privacy` | Empat reservasi V2 dan 24 pemeriksaan akses FHEVM serta OpenPGP dengan kunci sementara |
 | `npm run test:web:v2` | Satu award V2 dari persetujuan researcher hingga publikasi ringkasan bersama. Perlu PostgreSQL lokal, Forge, aset web dan port 3099. |
+| `npm run test:web:v3` | Satu program V3 dari pembukaan terenkripsi hingga payout: reward yang belum tertutup saldo, top-up, percobaan ulang, dan klaim saat bukti dana masih tertunda. Kebutuhannya sama dengan V2. |
 | `npm run test:web:offline` | Katalog saat PostgreSQL tidak tersedia, memakai build produksi dan port 3102 |
 | `npm run test:web:payment` | Progres, persetujuan, penanganan proof yang terlambat dan pemulihan di port 3097 |
 | `npm run benchmark` | Pengukuran klaim lokal, gangguan layanan simulasi dan pemulihan PostgreSQL. [Hasil benchmark](backend/docs/benchmarks.md) juga mencakup uji input proof melalui SDK. |

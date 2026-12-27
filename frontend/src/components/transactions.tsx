@@ -1,96 +1,31 @@
 "use client";
-import { createContext, useContext, useState, useRef, useEffect, type ReactNode } from "react";
+import { useState, useRef, useEffect, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleCheck, Eye, EyeOff, LockKeyhole, ExternalLink } from "lucide-react";
 import { isAddressEqual, keccak256, parseEventLogs, zeroHash, type Address, type Hex, type Transaction } from "viem";
 import { chain } from "@shared/network";
+import { recordUnwraps } from "@/lib/unwrapping";
 import { underlying } from "@/lib/wrapping";
-import { display, escrowAt, explorer, programApi, short, statuses, token, tokenAbi, type Award, type Program } from "@shared/program";
+import { automatic, display, escrowAt, escrowV3At, explorer, fundsBusy, operations, programApi, programBusy, rotates, short, statuses,
+  token, tokenAbi, type Award, type Program, type Project } from "@shared/program";
 import { api, errorLabel, Notice } from "@/lib/api";
 import { revealError } from "@/lib/reveal-error";
-import timings from "@chain/relay-timings.json";
 import { readTransaction, send, waitForReceipt, withZama, settlement, type Call } from "@/lib/transactions";
+import { Actions, useActions, type ActionScope } from "@/lib/wallet-actions";
 import { parsePending, receiptOutcome, serializePending, withOriginal, type PendingTransaction } from "@/lib/receipt-recovery";
 import { useProgram, useProject } from "@/lib/use-program";
-import { useReports } from "@/lib/use-reports";
 import { requireSessionRole, type Session } from "./wallet";
 import { Retry } from "./common";
 import { GasBalance } from "./gas-balance";
+import { PendingOperation } from "./operations";
 
-type WalletAction = {
-  session: Session; program: Program; busy: boolean;
-  run: (name: string, prepare: () => Promise<Call>, action?: bigint | "revoke") => Promise<boolean>;
-};
-const Actions = createContext<WalletAction | null>(null);
-export const useActions = () => useContext(Actions)!;
+export { useActions };
 
-type Pending = NonNullable<Program["pending"]>;
-
-function OperationTime({ session, pending }: { session: Session; pending: Pending }) {
-  const key = "cb-observed:" + session.project.address + ":" + session.account;
-  const [start] = useState(() => {
-    const now = Date.now();
-    try {
-      const [id, raw] = (sessionStorage.getItem(key) ?? "").split(":");
-      if (id === pending.id && /^\d{13}$/.test(raw) && Number(raw) <= now) return Number(raw);
-    } catch { /* Elapsed time is optional. */ }
-    return now;
-  });
-  const [elapsed, setElapsed] = useState(() => Math.floor((Date.now() - start) / 1000));
-  useEffect(() => {
-    try { sessionStorage.setItem(key, pending.id + ":" + start); } catch {}
-    const timer = window.setInterval(() => setElapsed(Math.max(0, Math.floor((Date.now() - start) / 1000))), 1000);
-    return () => window.clearInterval(timer);
-  }, [key, pending.id, start]);
-  const reference = pending.operation === "Reservation" ? timings.reserveSeconds :
-    pending.operation === "Claim" ? timings.claimSeconds : null;
-  return <p className="subtle">
-    Tracked for <code>{Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, "0")}</code> in this tab.
-    {reference && <> One Relay V2 {pending.operation.toLowerCase()} took {reference}s between transactions. Timing varies.</>}
-  </p>;
-}
-
-function PendingOperation({ pending, waiting }: { pending: Pending; waiting: boolean }) {
-  const { session, run, busy } = useActions();
-  const claim = pending.operation === "Claim";
-  const researcher = session.login === "researcher";
-  const rewards = useReports(session, "rewards", claim && researcher);
-  const mine = claim ? researcher && rewards.data?.some(report => report.awardId === pending.award)
-    : session.login === "customer" && session.account === session.project.owner;
-  const id = BigInt(pending.id);
-  // Prepare only the public outcome. Private balances and signing stay behind explicit wallet actions.
-  const proof = useQuery({
-    queryKey: ["finalize", session.project.address, session.account, pending.id, pending.operation, pending.award],
-    queryFn: () => withZama(session, sdk => sdk.prepareFinalization(id)),
-    enabled: !busy, retry: false, gcTime: 0, staleTime: Infinity,
-    refetchInterval: query => query.state.data ? false : 15_000,
-  });
-  const ready = proof.data && !proof.error ? proof.data : undefined;
-  const unavailable = !busy && !proof.isFetching && !ready;
-  return <section id="pending-operation" tabIndex={-1} className="panel pending between">
-    <div className="grow">
-      <h2>{pending.operation} pending</h2>
-      <p>Operation #{pending.id}{pending.award !== zeroHash && <> · Reward <code>{short(pending.award)}</code></>}</p>
-      <p role="status">{waiting ? "Check the existing receipt before continuing." :
-        busy ? "Waiting for the current wallet action." :
-        ready ? "Zama proof ready." :
-        unavailable ? "Proof unavailable. We’ll check again in 15 seconds while this tab is active." :
-        "Checking the public result with Zama…"}</p>
-      <OperationTime session={session} pending={pending}/>
-      <p>{claim && !mine ? "Anyone can finalize this claim once the proof is ready." :
-        mine ? (claim ? "Step 2 of 2. Finalize this claim to confirm the transfer." :
-        "Finalize in your wallet to record the result.") :
-        "You can wait for the other wallet to finish. Finalizing for them is optional."}
-        {" "}The wallet that finalizes pays testnet gas.</p>
-    </div>
-    <div className="stack-tight">
-      <button type="button" className={mine ? "btn" : "btn secondary"} disabled={busy || !ready} onClick={() =>
-        ready && run("Checking the pending operation…", async () => ready, id)}>
-        Finalize {pending.operation.toLowerCase()}
-      </button>
-      {unavailable && <button type="button" className="link" onClick={() => proof.refetch()}>Check proof again</button>}
-    </div>
-  </section>;
+// In V3 an award's operation is not the program's pending one, so ask the contract about this ID.
+async function stillPending(project: Project, program: Program, id: bigint) {
+  if (!automatic(project)) return program.pending?.id === String(id);
+  const [operation] = await chain.readContract({ ...escrowV3At(project.address), functionName: "operations", args: [id] });
+  return operation !== 0;
 }
 
 function savedReceipt(storageKey: string) {
@@ -156,7 +91,7 @@ function WalletTransactions({ session, children }: { session: Session; children:
   async function refresh() {
     void cache.invalidateQueries({ queryKey: ["gas", session.account] });
     await cache.invalidateQueries({ predicate: q => q.queryKey[1] === project.address &&
-      ["program","award","award-summary","operator","reports","balance","activity","reputation","wrapping","keys","case"].includes(String(q.queryKey[0])) });
+      ["program","award","award-summary","operator","reports","balance","activity","reputation","wrapping","unwrapping","keys","case"].includes(String(q.queryKey[0])) });
   }
   // The history queue holds only public hashes. Saving a link never repeats a wallet call.
   function updateLinks(tx: Hex, saved: boolean) {
@@ -210,7 +145,10 @@ function WalletTransactions({ session, children }: { session: Session; children:
     if (outcome === "cancelled") throw new Notice("Wallet cancellation confirmed. The original action did not run.");
     if (outcome === "replaced") throw new Notice("A different transaction replaced this action. Check what changed on BscScan before continuing.");
     if (outcome === "reverted") throw new Notice("Transaction reverted. Review it on BscScan before trying again.");
-    const result = finish !== undefined ? settlement(receipt, finish, project.address) : "Transaction confirmed.";
+    const unwrap = recordUnwraps(session.account, receipt.logs);
+    const result = finish !== undefined ? settlement(receipt, finish, project) :
+      unwrap === "requested" ? "Conversion requested. Finish it to receive USDCMock." :
+      unwrap ? "Conversion finished. The USDCMock is in your wallet." : "Transaction confirmed.";
     setMessage(result);
     setError(finish !== undefined && !result.endsWith(" confirmed."));
     const events = parseEventLogs({
@@ -239,21 +177,23 @@ function WalletTransactions({ session, children }: { session: Session; children:
     catch (err) { setMessage(errorLabel(err)); setError(true); }
     finally { setLastCheck(Date.now()); await refresh(); running.current = false; setBusy(false); }
   }
-  async function run(name: string, prepare: () => Promise<Call>, action?: bigint | "revoke") {
+  async function run(name: string, prepare: () => Promise<Call>, scope?: ActionScope) {
     if (running.current || waiting) return false;
-    const finish = typeof action === "bigint" ? action : undefined;
+    const finish = typeof scope === "bigint" ? scope : undefined;
     running.current = true;
     setBusy(true); setError(false); setHash(undefined); setMessage(name);
     try {
       const current = await api<Program>(programApi(project));
-      if (project.version === 2 && (current.project?.triagerEpoch !== project.triagerEpoch ||
+      if (rotates(project) && (current.project?.triagerEpoch !== project.triagerEpoch ||
           current.project?.triager !== project.triager || current.project?.nominee !== project.nominee)) {
         throw new Notice("The triager assignment changed. Review the updated program before signing.");
       }
-      if (finish !== undefined && current.pending?.id !== String(finish)) throw new Notice("Operation changed. Refreshing status.");
-      if (finish === undefined && current.pending && action !== "revoke") {
-        throw new Notice("Finalize the pending operation before continuing.");
+      if (finish !== undefined && !await stillPending(project, current, finish)) {
+        throw new Notice("Operation changed. Refreshing status.");
       }
+      const blocked = scope === undefined ? fundsBusy(current, project) :
+        scope === "independent" && programBusy(current, project);
+      if (blocked) throw new Notice("Finalize the pending operation before continuing.");
       const call = await prepare();
       await requireSessionRole(session.account, session.login);
       setMessage("Confirm the transaction in your wallet…");
@@ -299,17 +239,32 @@ function WalletTransactions({ session, children }: { session: Session; children:
   </Actions.Provider>;
 }
 
+async function readAward(project: Project, id: Hex) {
+  if (!automatic(project)) {
+    const escrow = escrowAt(project.address);
+    const [status, recipient] = await chain.multicall({ allowFailure: false, contracts: [
+      { ...escrow, args: [id], functionName: "statusOf" },
+      { ...escrow, args: [id], functionName: "recipientOf" },
+    ] });
+    return { status, recipient, operation: undefined };
+  }
+  const escrow = escrowV3At(project.address);
+  const [status, recipient, [operationId, kind]] = await chain.multicall({ allowFailure: false, contracts: [
+    { ...escrow, args: [id], functionName: "statusOf" },
+    { ...escrow, args: [id], functionName: "recipientOf" },
+    { ...escrow, args: [id], functionName: "operationOf" },
+  ] });
+  return { status, recipient, operation: kind ? { id: String(operationId), operation: operations[kind] } : null };
+}
+
 export function useAward(id: Hex, expected: Address, enabled = true) {
-  const escrow = escrowAt(useProject().address);
+  const project = useProject();
   return useQuery({
-    queryKey: ["award", escrow.address, id, expected], refetchInterval: 15_000, enabled,
+    queryKey: ["award", project.address, id, expected], refetchInterval: 15_000, enabled,
     queryFn: async (): Promise<Award> => {
-      const [status, recipient] = await chain.multicall({ allowFailure: false, contracts: [
-        { ...escrow, args: [id], functionName: "statusOf" },
-        { ...escrow, args: [id], functionName: "recipientOf" },
-      ] });
+      const { status, recipient, operation } = await readAward(project, id);
       if (!statuses[status] || (status > 0 && !isAddressEqual(expected, recipient))) throw new Notice("Unexpected recipient.");
-      return { id, state: statuses[status], recipient };
+      return { id, state: statuses[status], recipient, operation };
     },
   });
 }
@@ -353,7 +308,7 @@ export function Reveal({ label, id, kind, onValue }: {
   return <div className="balance">
     <div className="between"><div><span className="subtle">{label}</span>
       <strong>{shown ? result + " cUSDCMock" : <><LockKeyhole size={15}/>••••••</>}</strong></div>
-      <button className="btn secondary" type="button" disabled={loading || (!shown && !!program.pending)} onClick={click}
+      <button className="btn secondary" type="button" disabled={loading || (!shown && programBusy(program, session.project))} onClick={click}
         aria-label={(shown ? "Hide " : "Reveal ") + label.toLowerCase()}>
         {shown ? <EyeOff size={16}/> : <Eye size={16}/>}{loading ? "Decrypting…" : shown ? "Hide" : "Reveal"}
       </button>

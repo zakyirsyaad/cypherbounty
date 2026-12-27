@@ -5,16 +5,32 @@
 ## Lingkungan
 
 - Jalankan aplikasi dari root. `npm run web:db` menyiapkan cluster privat dan menerapkan migrasi tanpa menghapus laporan. `npm run web:db:stop` menghentikan cluster itu. Untuk menyalakannya lagi jalankan `npm run web:db`.
-- Pengaturan bawaan memakai `127.0.0.1:3097` serta socket PostgreSQL lokal dengan autentikasi peer. `CIPHERBOUNTY_DATABASE_URL` mengganti target migrasi dan koneksi web. Pastikan variabel tersebut kosong untuk tes database terisolasi dan perintah retensi. `CIPHERBOUNTY_ORIGIN` mengikat sesi ke origin tepat bila diperlukan dalam pengujian.
+- Pengaturan bawaan memakai `127.0.0.1:3097` serta socket PostgreSQL lokal dengan autentikasi peer. `CIPHERBOUNTY_DATABASE_URL` mengganti target migrasi dan koneksi web. Pastikan variabel tersebut kosong untuk tes database terisolasi dan perintah retensi. `CIPHERBOUNTY_ORIGIN` mengikat sesi ke satu origin. Isi saat menjalankan aplikasi di alamat selain `127.0.0.1:3097` atau `localhost:3097`.
 - `CIPHERBOUNTY_LOG_RPC` hanya mengganti penyedia log historis untuk indexer. Gunakan sumber chain 97 yang dapat membaca rentang blok historis serta hash blok. Jangan merekam URL yang memuat kredensial.
 - `npm run web:build` menyalin worker dari paket SDK lokal lalu membuat build produksi. Gunakan `npm run web:start` setelah build. Jika mengubah source, hentikan server sebelum membangun ulang. `npm run web:dev` dapat digunakan selama pengembangan.
 - Tes menggunakan Chrome. Pilih `PLAYWRIGHT_CHANNEL=chromium` bila Chromium Playwright sudah terpasang. `CB_SCREENSHOTS` dapat menunjuk direktori privat di luar repo. Hindari menyimpan tangkapan layar passphrase, signature, laporan atau saldo privat saat membuat bukti publik.
+
+## Menjalankan di server
+
+Aplikasi belum di-hosting. Bagian ini menjelaskan pengaturan yang dibutuhkan bila demo dijalankan di balik proxy HTTPS.
+
+| Variabel | Isi |
+| --- | --- |
+| `CIPHERBOUNTY_ORIGIN` | Origin publik lengkap, misalnya `https://demo.example`. Cookie sesi menjadi `Secure` dan permintaan dari host lain ditolak. |
+| `CIPHERBOUNTY_CLIENT_IP_HEADER` | Header yang diisi proxy dengan alamat pengunjung, misalnya `x-forwarded-for`. Wajib jika origin bukan localhost. Server memakai alamat terakhir di header itu, jadi proxy harus menambahkannya sendiri. Tanpa header ini login mengembalikan 503. |
+| `CIPHERBOUNTY_BIND`, `PORT` | Alamat dan port untuk `npm run web:start`. Bawaannya `127.0.0.1` dan `3097`. Jika alamatnya bukan loopback, isi juga `CIPHERBOUNTY_ORIGIN`. Tanpa itu login mengembalikan 503. Hal yang sama terjadi jika `next` dijalankan langsung tanpa `CIPHERBOUNTY_BIND`, karena Next mendengarkan di semua alamat. |
+| `CIPHERBOUNTY_DATABASE_URL` | Koneksi PostgreSQL. Jalankan migrasi lewat `npm run web:db` dengan variabel yang sama. Jangan isi saat menjalankan tes. |
+| `CIPHERBOUNTY_LOG_RPC` | RPC chain 97 dengan log historis, bila RPC publik tidak cukup. |
+
+Batas permintaan login dihitung per jaringan pengunjung, bukan per wallet, supaya orang lain tidak bisa memblokir login wallet tertentu. Database hanya menyimpan digest alamat itu.
+
+Kesalahan yang tidak terduga menghasilkan satu baris JSON di log server: `reference`, metode, rute, nama error dan kodenya. Alamat escrow dan ID laporan diganti penanda. Pesan error, wallet dan isi permintaan tidak dicatat. Pengguna melihat `Reference` yang sama di layar, jadi minta kode itu saat menelusuri masalah.
 
 ## Sinkronisasi dan pemulihan
 
 1. Jalankan `npm run web:index` dan periksa checkpoint per alamat. Rentang log berukuran maksimal 4.500 blok. Setiap batch memeriksa chain, hash blok, identitas escrow dan tiga konfirmasi. Hanya log klaim dengan hasil sukses yang berhak menandai bukti payout.
 2. Program menyimpan pointer receipt jika browser menerima konfirmasi lebih dulu. Saat sebuah rentang melewatkan receipt yang masih kanonis, sinkronisasi menahan checkpoint dan mempertahankan pointer. Ulangi dari checkpoint dengan sumber log lengkap. Bila hash checkpoint berubah, proyeksi event untuk escrow itu dibangun ulang.
-3. Saat RPC status gagal, detail publik tetap menampilkan kebijakan dan mencoba memuat riwayat. Daftar parsial diberi label. Workspace privat V2 memerlukan kesepakatan penugasan pada head dan blok dengan tiga konfirmasi. Hindari memproses informasi triase yang belum dikonfirmasi.
+3. Saat RPC status gagal, detail publik tetap menampilkan kebijakan dan mencoba memuat riwayat. Daftar parsial diberi label. Workspace privat V2 dan V3 memerlukan kesepakatan penugasan pada head dan blok dengan tiga konfirmasi. Hindari memproses informasi triase yang belum dikonfirmasi.
 4. Bila transaksi telah terkirim, baca hash asli dan `pendingId`. Gunakan finalisasi operasi yang sama. Periksa `statusOf`, penerima dan event final sebelum menyimpulkan payout telah selesai. Jangan mengirim dana pengganti hanya berdasarkan timeout.
 5. `web:seed:lab` dan `web:seed:release` hanya memulihkan metadata publik contoh. Untuk program sendiri, simpan policy lengkap, hash deploy, alamat escrow dan cadangan PostgreSQL terenkripsi. Log blockchain tidak berisi isi laporan, persetujuan kunci atau naskah kebijakan. Pulihkan database ke cluster lokal terpisah, periksa versi dan jalankan ulang migrasi serta indexer sebelum beralih.
 
@@ -22,7 +38,7 @@
 
 Tiap wallet memiliki satu kunci laporan per escrow. Gunakan passphrase unik. Simpan file `.asc` terenkripsi dan passphrase di tempat terpisah dengan akses terbatas. Tim perlu menentukan penjaga cadangan dan cara menyetujui pemulihan sebelum memakai suatu wallet. Aplikasi tidak menyediakan pemulihan terpusat atau pembagian rahasia antarpemegang kunci.
 
-Uji pemulihan dalam profil browser bersih dengan escrow dan wallet yang sama. Setelah **Restore key**, cocokkan fingerprint, buka laporan sintetis dan kunci lagi. Jika backup atau passphrase hilang, server tidak bisa melakukan reset. Pergantian triager pada V2 memerlukan wallet baru, penerimaan peran, persetujuan kunci sponsor dan pembagian ulang oleh penulis. Kunci wallet sponsor kontrak tidak bisa diganti melalui aplikasi. V1 juga memiliki triager tetap.
+Uji pemulihan dalam profil browser bersih dengan escrow dan wallet yang sama. Setelah **Restore key**, cocokkan fingerprint, buka laporan sintetis dan kunci lagi. Jika backup atau passphrase hilang, server tidak bisa melakukan reset. Pergantian triager pada V2 dan V3 memerlukan wallet baru, penerimaan peran, persetujuan kunci sponsor dan pembagian ulang oleh penulis. Kunci wallet sponsor kontrak tidak bisa diganti melalui aplikasi. V1 juga memiliki triager tetap.
 
 ## Retensi dan penghapusan
 

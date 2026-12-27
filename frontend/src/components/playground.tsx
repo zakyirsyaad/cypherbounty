@@ -71,7 +71,7 @@ export function Playground() {
               <span><LockKeyhole size={14} aria-hidden/>Private</span>}
           </dd></div>)}
       </dl>
-      <p>{role === "outsider" ? "The public sees the outcome, wallet addresses and timing. The reason for a decline stays private." :
+      <p>{role === "outsider" ? "The public sees the outcome, wallet addresses and timing. A decline gives no reason, but people can infer that the amount was above the balance." :
         role === "owner" ? "The customer sets the amount and is the only one who can read the remaining budget." :
         role === "triager" ? "The triager suggests 10 in this example. They cannot read the customer’s final amount." :
         "The researcher can read the reward after the escrow reserves it."}</p>

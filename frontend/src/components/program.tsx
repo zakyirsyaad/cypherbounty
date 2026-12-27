@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowRight, ArrowUpRight, CodeXml, Laptop, LockKeyhole, Plus, RefreshCw, ShieldCheck } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { parseAmount } from "@chain/src/input";
-import { days, explorer, programApi, programPath, sandbox, short, type Activity, type Program, type Project } from "@shared/program";
+import { automatic, days, explorer, programApi, programPath, rotates, sandbox, short, type Activity, type Program, type Project } from "@shared/program";
 import { useCatalog, useProgram, useProject } from "@/lib/use-program";
 import { loginForAssignment, roleActions, roleFor, roleNames, rolePath } from "@/lib/roles";
 import { programSearch, replaceProgramView, useProgramLocation } from "@/lib/program-location";
@@ -14,6 +14,7 @@ import { api } from "@/lib/api";
 import { usePublicActions } from "./public-actions";
 import { Back, CopyAddress, Empty, Retry, USDC } from "./common";
 import { ExampleCatalog } from "./example-catalog";
+import { MinimumRows } from "./severity-amounts";
 import { intake } from "./intake";
 import catalog from "./catalog.module.css";
 
@@ -30,6 +31,8 @@ function Facts({ program }: { program?: Program }) {
     <div><dt>Program type</dt><dd>{project.address === sandbox.address ? "Public sandbox" : "Public testnet"}</dd></div>
     <div><dt>Reward token</dt><dd>cUSDCMock</dd></div>
     <div><dt>Settlement window</dt><dd>{days(program?.settlement ?? project.settlement)}</dd></div>
+    {automatic(project) && program && program.phase !== "Settled" && <div><dt>Proof of funds</dt>
+      <dd>{program.fundsProven ? "Covers one Critical reward" : "Not current"}</dd></div>}
   </dl>;
 }
 
@@ -109,7 +112,8 @@ function ActivityList() {
           <span className="grow"><strong>{event.action}</strong>
             <small>Block {event.block} · <code>{short(event.hash)}</code></small>
           </span>
-          <span className={"status" + (event.outcome === "Paid" ? " positive" : "")}>{event.outcome}</span>
+          <span className={"status" + (event.outcome === "Paid" ? " positive" : "")}>{automatic(project) && event.action === "Reservation" && event.outcome === "Declined" ?
+            "Needs funds" : event.outcome}</span>
           <ArrowUpRight size={17} /></a></li>)}</ul>)}
     {(page > 0 || data?.more) && <div className="between">
       <button className="btn secondary" disabled={!page || isFetching} onClick={()=>setPage(page-1)}>Newer</button>
@@ -139,6 +143,7 @@ function Disclosures() {
 function Info({ confirmed }: { confirmed: boolean }) {
   const project = useProject();
   const demo = project.address === sandbox.address;
+  const v3 = automatic(project);
   const view = useProgramLocation();
   const tab = tabs.find(item => tabNames[item] === view.tab) ?? "Overview";
   const setTab = (item: typeof tabs[number]) => replaceProgramView({ ...view, tab: tabNames[item] });
@@ -156,12 +161,18 @@ function Info({ confirmed }: { confirmed: boolean }) {
             <button className="link" onClick={() => setTab("Scope")}>View scope <ArrowRight size={17}/></button></div>
           <ul className="items project-scope">{project.scope.map(s => <li key={s}>{s}</li>)}</ul>
         </section>
+        {project.minimums && <section className="stack-tight">
+          <h2>Minimum rewards</h2>
+          <p>The exact reward for each severity is encrypted. The program can open only after the contract confirms that every
+            reward meets its minimum and that the first deposit covers one Critical reward.</p>
+          <dl className="facts settings"><MinimumRows minimums={project.minimums}/></dl>
+        </section>}
         <section><h2>Program contacts</h2>
           <dl className="facts settings">
             <div><dt>Customer</dt><dd><CopyAddress value={project.owner}/></dd></div>
             {project.initialTriager && project.initialTriager !== project.triager &&
               <div><dt>Initial triager</dt><dd><CopyAddress value={project.initialTriager}/></dd></div>}
-            <div><dt>{project.version === 2 && !confirmed ? "Last known triager" : "Triager"}</dt>
+            <div><dt>{rotates(project) && !confirmed ? "Last known triager" : "Triager"}</dt>
               <dd><CopyAddress value={project.triager}/></dd></div>
           </dl>
           <a className="link" href={explorer + "/tx/" + project.deployHash} target="_blank" rel="noreferrer">
@@ -197,10 +208,13 @@ function Info({ confirmed }: { confirmed: boolean }) {
         <section><h2>{demo ? "Sandbox rules" : "Testnet rules"}</h2><ol className="rules">
           <li>Use one test wallet for your report and reward. Keep a backup of your report key.</li>
           <li>Submit one synthetic issue per report. Never include passwords, wallet secrets or personal data.</li>
-          <li>The triager decides eligibility. The customer sets a reward within the public limit and available budget.</li>
-          <li>Only a reserved reward can be claimed. cUSDCMock is a test token with no financial value.</li>
+          <li>{v3 ? "The triager decides eligibility and severity. The contract then locks the reward the customer fixed for that severity." :
+            "The triager decides eligibility. The customer sets a reward within the public limit and available budget."}</li>
+          <li>Only a {v3 ? "locked" : "reserved"} reward can be claimed. cUSDCMock is a test token with no financial value.</li>
         </ol></section>
-        <section><h2>What stays private</h2><p>The report body, title and severity are encrypted. The server sees the accounts and review status. Wallet addresses, transaction times and outcomes are public.</p></section>
+        <section><h2>What stays private</h2><p>The report body, title and severity are encrypted. The server sees the accounts and review status. Wallet addresses, transaction times and outcomes are public.</p>
+          {v3 && <p>The contract also keeps the reward for each severity, the program balance and the triager’s severity encrypted.
+            If a reward has to wait for funds, everyone can see that the balance didn’t cover it.</p>}</section>
         {!demo && <section className="stack-tight">
           <h2>Policy hash</h2>
           <p>The escrow stores this hash of the public terms and program settings.</p>
@@ -378,7 +392,7 @@ export function Catalog() {
       <label>Find a program<input type="search" maxLength={120} placeholder="Name, escrow address or scope"
         value={query} onChange={event => update({ query:event.target.value })}/></label>
       <label>Version<select value={version} onChange={event => update({ version:event.target.value })}>
-        <option value="">All</option><option value="1">V1</option><option value="2">V2</option>
+        <option value="">All</option><option value="1">V1</option><option value="2">V2</option><option value="3">V3</option>
       </select></label>
       <label>Sort by<select value={sort} onChange={event => update({ sort:event.target.value })}>
         <option value="registry">Registry order</option><option value="reward">Highest reward</option>

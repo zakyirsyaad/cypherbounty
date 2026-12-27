@@ -3,7 +3,7 @@ import { z } from "zod";
 import { createSiweMessage, verifySiweMessage } from "viem/siwe";
 import { chain } from "@shared/network";
 import { db } from "./db";
-import { bytes, cookie, digest, json, loginRole, Problem, rateLimit, session, signature, walletAddress } from "./request";
+import { bytes, clientNetwork, cookie, digest, json, loginRole, Problem, rateLimit, session, signature, walletAddress } from "./request";
 
 export async function authenticate(req: NextRequest, origin: string, route: string, body: unknown) {
   // SIWE assumes HTTPS if the scheme is omitted, including on an HTTP loopback site.
@@ -23,7 +23,9 @@ export async function authenticate(req: NextRequest, origin: string, route: stri
   }
   if (route === "auth/nonce") {
     const { address } = z.strictObject({ address: walletAddress }).parse(body);
-    await rateLimit(address, "nonce");
+    // Anyone can send any address here, so counting per address would let them block its owner.
+    const network = clientNetwork(req, origin);
+    if (network) await rateLimit(network, "nonce");
     const secret = bytes(), nonce = bytes().slice(0,32);
     const expirationTime = new Date(Date.now() + 300_000);
     const message = createSiweMessage({

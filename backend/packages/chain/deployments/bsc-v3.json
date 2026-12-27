@@ -1,0 +1,50 @@
+{
+  "chainId": 97,
+  "abiVersion": 3,
+  "contractCommit": "490339f8b91eab13c35bf302f9182d60919902f8",
+  "vault": "0xa840917B42093bD7b523f42420f3d29A1Ba5Cb7E",
+  "owner": "0x61D30185E981A3eBF87E1e7Ddad0fbe0B9441e0D",
+  "recipient": "0xDF3Ba65Ac806c4191565cf576D93a5DC72FAcf5C",
+  "token": "0xbD875FBC6048461f703691793049Da082CeF9e78",
+  "policy": {
+    "version": 3,
+    "minimums": [
+      "0.25",
+      "0.5",
+      "1",
+      "3"
+    ],
+    "title": "CipherBounty Severity",
+    "description": "A synthetic V3 program. The contract picks the reward from encrypted terms and an encrypted severity.",
+    "scope": [
+      "CipherBounty V3 demo on BSC Testnet"
+    ],
+    "rules": "Send synthetic reports only. Do not test systems you do not own. Rewards use mock tokens without value.",
+    "triager": "0x7d2cb0160f1dAFA3A3f47F6196053539c7080577",
+    "cap": "5",
+    "settlement": 300
+  },
+  "policyHash": "0xfb6eec7f063dc9a8740fae4a829ef766b62c50662021209f83220bda28b82de4",
+  "creationHash": "0x61f6fbb26d14b9f2b504ace502b41ec911de8055fcf390c4d082ce3e18097172",
+  "runtimeHash": "0x324489be3d1170975697ee760b47c09cdf52cd0847bebd7831bbb4a78279689f",
+  "firstBlock": "150897220",
+  "awardId": "0x6e6e4bf0f765a91770b7d2a474d5ca76265e0e024482deeb950136c0571a076e",
+  "funding": "10",
+  "gasTbnb": "0.0009007762",
+  "allocationTbnb": "0.0003",
+  "transactions": {
+    "deploy": "0xee77cb1cd5da99aad83a193bfcc22bd569c160b45a4afd7421d3eecbc2b76c48",
+    "mint": "0x18239a1b616379f0b59ae3b5310f28617e90c1df27f34aa880c7c06b6e257932",
+    "approve": "0xce24dd9361bbdf6dd4b027ac5312bf2786929afb66386188e7334715941a9c8e",
+    "wrap": "0x6068b15d70df23d0d1a25b96eeefec6ff460402788357bdacc0db8b8f6947009",
+    "operator": "0x7336f882ca2c3b9e3470430a8e9622fc6a4adb8d35a16798c994f423582fba6d",
+    "open": "0x9020b59a520118bbe936f8ea32853eb81f1179122e5447397aa78cf8f13747d9",
+    "revoke": "0xeef370326b7b14004969de3b1ec2ee0650e8e92a8ca3a8f6be07a7bac65b0013",
+    "finalizeOpen": "0x7772751aebe07a35b96052ff26f35031996213b05858cddc1cce269438e63cbf",
+    "triagerGas": "0x34021a86a71fd199906733040e6230b85ffc81154f5c4b057791e7917b1be47a",
+    "authorize": "0x632f17765e38824e24f19ef9520141fe0cbfff09d1d6679ffa866e1ffe21659b",
+    "finalizeReserve": "0x3a2398deb4df02db01751052f85559bd7f2dab3055e222a6fadfa454b56a3534",
+    "claim": "0xc9dbb6407f7d3480178144ad399c77eeede8702ebead1a0bb48b3f96ea4224af",
+    "finalizeClaim": "0x82ff5f0ec0f1afc33b43d6bbc37dd98390ad6a826d9316b17b4824b1fb8d51ad"
+  }
+}

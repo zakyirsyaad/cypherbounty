@@ -84,7 +84,7 @@ export async function GET(req: NextRequest, context: Context) {
     }
     throw new Problem(404, "Unknown resource.");
   } catch (error) {
-    return fail(error);
+    return fail(error, req);
   }
 }
 
@@ -142,6 +142,6 @@ export async function POST(req: NextRequest, context: Context) {
     }
     throw new Problem(404, "Unknown action.");
   } catch (error) {
-    return fail(error);
+    return fail(error, req);
   }
 }

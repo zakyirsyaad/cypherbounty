@@ -3,10 +3,11 @@ import { join } from "node:path";
 import { randomBytes } from "node:crypto";
 import {
   createPublicClient, encodeDeployData, formatEther, getContractAddress, http, isAddressEqual,
-  keccak256, parseAbi, parseEther, toHex, type Address, type Hex, type TransactionReceipt,
+  keccak256, parseAbi, parseEther, toHex, type Address, type Hex,
 } from "viem";
 import { bscTestnet as chain } from "viem/chains";
 import { demoAccounts, demoHome } from "./demo-accounts.ts";
+import { createSteps, ensure, type Role } from "./testnet-steps.ts";
 import { programEscrowAbi as abi } from "../packages/chain/src/index.ts";
 
 export const transport = http("https://bsc-testnet-dataseed.bnbchain.org", { timeout: 20_000 });
@@ -22,15 +23,10 @@ export const assets = parseAbi([
   "function confidentialBalanceOf(address) view returns (bytes32)",
 ]);
 
-type Role = "sponsor" | "triager" | "recipient";
-type Request = { to?: Address; data?: Hex; value?: bigint };
 type State = {
   chainId: 97; accounts: Record<Role, Address>; vault: Address; awardId: Hex; creationHash: Hex;
   transactions: Record<string, Hex>; verified?: boolean;
 };
-export function ensure(condition: unknown, message: string): asserts condition {
-  if (!condition) throw new Error(message);
-}
 
 export async function setup(init: boolean) {
   ensure(await rpc.getChainId() === 97, "Expected BSC Testnet");
@@ -74,45 +70,7 @@ export async function setup(init: boolean) {
     const estimate = await rpc.estimateGas({ account: sponsor, data: creation });
     console.log("Estimated deployment gas", String(estimate));
   }
-  async function confirmed(hash: Hex): Promise<TransactionReceipt> {
-    const receipt = await rpc.waitForTransactionReceipt({hash, confirmations: 3, timeout: 90_000});
-    ensure(receipt.status === "success" && receipt.transactionHash === hash, "Check failed or replaced tx " + hash);
-    return receipt;
-  }
-  // Persist the deterministic transaction hash before the first send. On interrupted
-  // runs resolve the same receipt. Never issue another transfer after an uncertain RPC response.
-  async function step(name: string, role: Role, build: () => Promise<Request>) {
-    const account = keys[role];
-    if (!state.transactions[name]) {
-      ensure(!state.verified, "Completed demo has a missing transaction. Verify its receipts first.");
-      const request = await build();
-      ensure(await rpc.getChainId() === 97, "Wrong network");
-      const [nonce, estimate, price, funds] = await Promise.all([
-        rpc.getTransactionCount({ address: account.address, blockTag: "pending" }),
-        rpc.estimateGas({ account: account.address, ...request }),
-        rpc.getGasPrice(), rpc.getBalance({ address: account.address }),
-      ]);
-      const gas = estimate * 13n / 10n + 10_000n;
-      const value = request.value ?? 0n;
-      ensure(price > 0n && price <= 200_000_000n && gas <= 8_000_000n, "Unexpected gas for " + name);
-      ensure(value === 0n || (role === "sponsor" && value <= parseEther("0.0005") &&
-        (request.to === accounts.triager || request.to === accounts.recipient)), "Unexpected transfer");
-      ensure(gas * price + value <= funds, "Insufficient tBNB for " + name);
-      const raw = await account.signTransaction({
-        type: "legacy", chainId: chain.id, nonce, gas, gasPrice: price, value,
-        to: request.to, data: request.data ?? "0x",
-      });
-      const hash = keccak256(raw);
-      state.transactions[name] = hash;
-      save();
-      console.log(name, hash);
-      ensure(await rpc.sendRawTransaction({ serializedTransaction: raw }) === hash, "Unexpected tx hash");
-    }
-    const receipt = await confirmed(state.transactions[name]);
-    ensure(isAddressEqual(receipt.from, account.address), "Unexpected sender");
-    console.log(name, "confirmed in block", String(receipt.blockNumber));
-    return receipt;
-  }
+  const { confirmed, step } = createSteps({ rpc, keys, accounts, state, save });
 
   async function deploy() {
     if (!state.transactions.deploy) ensure(balance >= parseEther("0.005"), "Fund sponsor with testnet gas first");

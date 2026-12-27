@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, RefreshCw } from "lucide-react";
 import { api, errorLabel } from "@/lib/api";
-import { approvalStatement, programApi, short, type Registry } from "@shared/program";
+import { approvalStatement, automatic, programApi, short, type Registry } from "@shared/program";
 import { assertWallet } from "@/lib/use-wallet";
 import { CopyAddress, Dialog, Retry } from "./common";
 import { CopyPublic } from "./copy-public";
@@ -13,6 +13,7 @@ import type { Session } from "./wallet";
 
 export function TriagerApproval({ session, openReviews }: { session: Session; openReviews?: () => void }) {
   const { project, account, wallet } = session;
+  const v3 = automatic(project);
   const { program } = useActions();
   const queryKey = ["keys", project.address, account, project.triagerEpoch];
   const cache = useQueryClient();
@@ -58,10 +59,13 @@ export function TriagerApproval({ session, openReviews }: { session: Session; op
         <button className="btn secondary" onClick={() => { setError(""); setConfirming(reviewer.fingerprint); }}>Review key</button>
       </div>}
     {opening && <p className="hint">{program.phase === "Open" ? <><Check size={16}/>First deposit confirmed</> :
-      program.pending?.operation === "Deposit" ? "Finalize your first deposit above." : "Fund the escrow below and finalize your first deposit."}</p>}
+      program.pending?.operation === "Opening" ? "Finalize the opening above." :
+      program.pending?.operation === "Deposit" ? "Finalize your first deposit above." :
+      v3 ? "Set the rewards and first deposit below, then finalize the opening." :
+      "Fund the escrow below and finalize your first deposit."}</p>}
     {opening && !registry.data.own && <div className="stack-tight divided">
-      <small>A customer key is optional for opening reports. Create one to read private reward recommendations.</small>
-      <button type="button" className="link setup-toggle" onClick={openReviews}>Set up recommendation key</button>
+      <small>A customer key is optional for opening reports. Create one to {v3 ? "read and approve redacted summaries" : "read private reward recommendations"}.</small>
+      <button type="button" className="link setup-toggle" onClick={openReviews}>{v3 ? "Set up customer key" : "Set up recommendation key"}</button>
     </div>}
     {reviewer && confirming === reviewer.fingerprint && <Dialog title="Approve triager key" close={() => setConfirming(undefined)}>
       <p>Confirm this address and fingerprint with the triager. Approval applies only to {project.title}.</p>

@@ -1,23 +1,20 @@
 "use client";
 import { useState, useEffect } from "react";
 import { encodeFunctionData } from "viem";
-import { useQuery } from "@tanstack/react-query";
-import { LockKeyhole } from "lucide-react";
-import { days, escrowAt, reviewOpen, sandbox, short, token, tokenAbi } from "@shared/program";
+import { automatic, awardLabel, days, escrowAt, fundsBusy, programBusy, reviewOpen, rotates, sandbox, short, token } from "@shared/program";
 import { useProject } from "@/lib/use-program";
 import { useReports } from "@/lib/use-reports";
 import { useAwardSummary } from "@/lib/award-summary";
 import { RoleLayout } from "./role-layout";
 import { TriagerApproval } from "./triager-approval";
 import { intake } from "./intake";
-import { chain } from "@shared/network";
-import { withZama } from "@/lib/transactions";
 import { CopyAddress, Dialog, Retry } from "./common";
 import { CopyPublic } from "./copy-public";
-import { Reveal, useActions } from "./transactions";
-import { Amount, ReservationDrafts, RewardList, validAmount } from "./rewards";
+import { useActions } from "./transactions";
+import { Funding } from "./funding";
+import { ReservationDrafts, RewardList } from "./rewards";
 import { SponsorReviews } from "./reports";
-import { PrepareTokens, Rotation } from "./escrow-tools";
+import { Rotation } from "./escrow-tools";
 
 const tabs = ["Overview", "Funding", "Reviews", "Rewards", "Triager", "Settings"] as const;
 type Tab = typeof tabs[number];
@@ -29,6 +26,7 @@ function Allocations({ openRewards }: { openRewards: (id?: string) => void }) {
   if (reports.error || summary.error) return <Retry text="Could not verify reward allocations."
     retry={reports.error ? reports.refetch : summary.refetch}/>;
   if (!reports.data || !summary.data) return <p role="status">Checking reward allocations…</p>;
+  const v3 = automatic(session.project);
   const states = Object.entries(summary.data);
   const outstanding = states.filter(([, state]) => ["Eligible", "Needs revision", "Reserving"].includes(state));
   const waiting = states.filter(([, state]) => state === "Awaiting authorization").length;
@@ -40,12 +38,15 @@ function Allocations({ openRewards }: { openRewards: (id?: string) => void }) {
     {outstanding.length ? <ul className="items" aria-label="Outstanding allocations">
       {outstanding.map(([id, state]) => <li key={id}>
         <button type="button" className="item" onClick={() => openRewards(id)}>
-          <span className="grow"><strong>Report {id.slice(0,8)}</strong><small>{state}</small></span>
-          {program.pending || state === "Reserving" ? "View reward" : state === "Needs revision" ? "Revise amount" : "Set amount"}
+          <span className="grow"><strong>Report {id.slice(0,8)}</strong><small>{awardLabel(state, session.project)}</small></span>
+          {v3 || program.pending || state === "Reserving" ? "View reward" : state === "Needs revision" ? "Revise amount" : "Set amount"}
         </button>
       </li>)}
-    </ul> : <p>No outstanding allocations. Check back when the triager authorizes a reward.</p>}
-    {waiting > 0 && <small>{waiting} {waiting === 1 ? "report needs" : "reports need"} triager authorization.</small>}
+    </ul> : <p>{v3 ?
+      "No rewards are waiting. The contract locks one each time the triager sets a severity." :
+      "No outstanding allocations. Check back when the triager authorizes a reward."}</p>}
+    {waiting > 0 && reviewOpen(program) && <small>{waiting} {waiting === 1 ? "report needs" : "reports need"} {v3 ?
+      "a severity from the triager." : "triager authorization."}</small>}
   </section>;
 }
 
@@ -55,6 +56,7 @@ function Overview({ select }: { select: (tab: Tab, id?: string) => void }) {
   const draft = program.phase === "Draft";
   const closed = program.phase === "Intake closed";
   const reserving = reviewOpen(program);
+  const v3 = automatic(project);
   return <>
     <section className="stack-tight">
       <div className="between">
@@ -65,12 +67,18 @@ function Overview({ select }: { select: (tab: Tab, id?: string) => void }) {
       {program.pending ? <div className="row">
         <a className="link" href="#pending-operation">View pending {program.pending.operation.toLowerCase()}</a>
       </div> : draft ? <>
-        <p>Finalize your first deposit to open the escrow. The triager also needs a report key before submissions can begin.</p>
-        <div className="row"><button type="button" className="btn" onClick={() => select("Funding")}>Fund program</button></div>
-      </> : closed && reserving ? <Countdown key={program.timestamp} seconds={program.refundAfter - program.timestamp}/> :
+        <p>{v3 ? "Set one reward per severity and make the first deposit to open the program." :
+          "Finalize your first deposit to open the escrow."} The triager also needs a report key before submissions can begin.</p>
+        <div className="row"><button type="button" className="btn" onClick={() => select("Funding")}>{v3 ?
+          "Set rewards and fund" : "Fund program"}</button></div>
+      </> : closed && reserving ? <Countdown key={program.timestamp} v3={v3} seconds={program.refundAfter - program.timestamp}/> :
         closed ? <div className="between">
-          <p>The reservation window has ended. You can return unreserved funds to your wallet.</p>
-          <button type="button" className="btn" onClick={() => select("Settings")}>View refund</button>
+          <p>{v3 ? "The review window has ended. Fund any reward that is still waiting before you take the refund." :
+            "The reservation window has ended. You can return unreserved funds to your wallet."}</p>
+          <div className="row">
+            {v3 && <button type="button" className="btn secondary" onClick={() => select("Funding")}>Add funds</button>}
+            <button type="button" className="btn" onClick={() => select("Settings")}>View refund</button>
+          </div>
         </div> : program.phase === "Settled" ? <div className="between">
           <p>Researchers can still claim reserved rewards.</p>
           <button type="button" className="link" onClick={() => select("Rewards")}>Review payments</button>
@@ -78,7 +86,7 @@ function Overview({ select }: { select: (tab: Tab, id?: string) => void }) {
           "Check the triager’s fingerprint and approve the report key to start accepting submissions." :
           "Ask the triager to register a report key before researchers can submit."}</p>}
     </section>
-    {reserving && <Allocations openRewards={id => select("Rewards", id)}/>}
+    {(reserving || (v3 && closed)) && <Allocations openRewards={id => select("Rewards", id)}/>}
     <section className="between divided">
       <div className="stack-tight">
         <h3>Triager</h3>
@@ -92,7 +100,7 @@ function Overview({ select }: { select: (tab: Tab, id?: string) => void }) {
 
 function Assignment() {
   const project = useProject();
-  return project.version === 2 ? <Rotation/> : <p>This original escrow has a fixed triager. New programs support two-step changes.</p>;
+  return rotates(project) ? <Rotation/> : <p>This original escrow has a fixed triager. New programs support two-step changes.</p>;
 }
 
 function Triager() {
@@ -111,86 +119,7 @@ function Triager() {
   </>;
 }
 
-function Funding() {
-  const { program, run, busy, session } = useActions();
-  const { owner, title, address } = session.project;
-  const escrow = escrowAt(address);
-  const [value,setValue] = useState("");
-  const [wrapped,setWrapped] = useState("");
-  const [max,setMax] = useState<string | null>(null);
-  const [review,setReview] = useState(false);
-  const operator = useQuery({
-    queryKey: ["operator", address, session.account], refetchInterval: 15_000,
-    queryFn: () => chain.readContract({ address: token, abi: tokenAbi, functionName: "isOperator",
-      args: [owner, escrow.address] }),
-  });
-  function grant(active: boolean) {
-    return run(active ? "Authorizing operator…" : "Revoking operator…", async () => ({
-      to: token, data: encodeFunctionData({ abi: tokenAbi, functionName: "setOperator",
-        args: [escrow.address, active ? Number((await chain.getBlock()).timestamp) + 1800 : 0] }),
-    }), active ? undefined : "revoke");
-  }
-  const permitted = program.phase === "Draft" || program.phase === "Open";
-  const finalizing = program.pending?.operation === "Deposit";
-  return <>
-    <Reveal label="Available balance" kind="available" />
-    <Reveal label="Wallet balance" kind="balance" onValue={setMax}/>
-    {operator.error ? <Retry retry={operator.refetch}/> : operator.isPending ? <p>Checking operator permission…</p> :
-      <section className="panel stack">
-        {permitted && !finalizing ? <>
-          <h2>Add funds</h2>
-          <p>You’ll need tBNB for gas. Each step requires a separate wallet confirmation.</p>
-          <PrepareTokens onWrapped={setWrapped}/>
-          {wrapped && <p className="hint" role="status">Wrapped {wrapped} cUSDCMock. You can reuse this amount in step 3.</p>}
-        </> : finalizing ? <>
-          <h2>Finish your deposit</h2>
-          <p>The escrow received your request. Finalize the result once the proof is ready. You can revoke access now.</p>
-          <a className="btn" href="#pending-operation">View pending deposit</a>
-        </> : <h2>Deposits closed</h2>}
-        <div className="step">
-          {permitted && !finalizing && <span className="step-no">2</span>}
-          <div className="grow"><h3>Operator permission</h3>
-            <p>{operator.data ? "Access is active. Revoke it after the deposit." : permitted && !finalizing ?
-              "Allow this escrow to transfer cUSDCMock from your wallet for 30 minutes." :
-              "This escrow no longer has permission to transfer tokens from your wallet."}</p>
-          </div>
-          {operator.data ? <button type="button" className="btn secondary" disabled={busy} onClick={() => grant(false)}>Revoke</button> :
-            permitted && !finalizing && <button type="button" className="btn secondary" disabled={busy || !!program.pending} onClick={() => grant(true)}>Authorize</button>}
-        </div>
-        {permitted && !finalizing && <>
-          <div className="step"><span className="step-no">3</span><div className="grow">
-            <h3>Deposit cUSDCMock</h3><p>Check the amount before your browser encrypts it with Zama.</p></div>
-          </div>
-          <Amount label="Amount" value={value} onChange={setValue} max={max}/>
-          {wrapped && <button className="btn secondary" disabled={busy || value === wrapped}
-            onClick={() => setValue(wrapped)}>Use wrapped amount</button>}
-          {value && !validAmount(value) && <p role="alert">Enter a positive amount with up to six decimal places.</p>}
-          <button className="btn" disabled={busy || !!program.pending || !operator.data || !validAmount(value)}
-            onClick={() => setReview(true)}>Review deposit</button>
-          <div className="step"><span className="step-no">4</span><div className="grow">
-            <h3>Finalize the deposit</h3>
-            <p>After the deposit request, confirm the proof in your wallet. You can return to this workspace to finish.</p>
-          </div></div>
-        </>}
-      </section>}
-    {permitted && <p className="hint"><LockKeyhole size={16}/>Use wrapped test tokens only. Direct transfers to the escrow do not fund the program.</p>}
-    {permitted && review && <Dialog title="Review deposit" close={() => setReview(false)}>
-      <p>Deposit {value} cUSDCMock into {title}. Check the escrow address before signing.</p>
-      <CopyAddress value={escrow.address} full/>
-      <button className="btn" disabled={busy || !operator.data || !!program.pending} onClick={async () => {
-        setReview(false);
-        const ok = await run("Encrypting deposit…", () => withZama(session, sdk => sdk.prepareFunding(value)));
-        if (ok) {
-          setValue("");
-          setWrapped("");
-          requestAnimationFrame(() => document.getElementById("pending-operation")?.focus());
-        }
-      }}>Deposit funds</button>
-    </Dialog>}
-  </>;
-}
-
-function Countdown({ seconds }: { seconds: number }) {
+function Countdown({ seconds, v3 }: { seconds: number; v3: boolean }) {
   const [remaining,setRemaining] = useState(seconds);
   useEffect(()=>{
     const end = Date.now() + seconds * 1000;
@@ -203,12 +132,14 @@ function Countdown({ seconds }: { seconds: number }) {
   },[seconds]);
   const digits = (n:number) => String(Math.floor(n)).padStart(2,"0");
   return <small>{remaining > 0 ?
-    "Time left to reserve · " + digits(remaining/3600) + ":" + digits(remaining/60%60) + ":" + digits(remaining%60) :
+    (v3 ? "Time left to set severities · " : "Time left to reserve · ") + digits(remaining/3600) + ":" + digits(remaining/60%60) + ":" + digits(remaining%60) :
     "Waiting for the chain to confirm the deadline."}</small>;
 }
 
 function Settings({openRewards}: {openRewards:()=>void}) {
-  const { owner, triager, address, title } = useProject();
+  const project = useProject();
+  const { owner, triager, address, title } = project;
+  const v3 = automatic(project);
   const escrow = escrowAt(address);
   const { program, busy, run, session } = useActions();
   const [confirmation,setConfirmation] = useState<"closeIntake" | "refundAvailable" | null>(null);
@@ -218,6 +149,7 @@ function Settings({openRewards}: {openRewards:()=>void}) {
   const summary = useAwardSummary(address,session.account,confirmation && !reports.error ? reports.data : undefined);
   const unknown = !!reports.error || !!summary.error;
   const checking = !unknown && (reports.isFetching || summary.isPending || summary.isFetching);
+  const blocked = busy || (close ? programBusy(program,project) : fundsBusy(program,project));
   const pending = Object.values(summary.data ?? {}).filter(state =>
     ["Awaiting authorization","Eligible","Needs revision","Reserving"].includes(state)).length;
   return <>
@@ -232,35 +164,39 @@ function Settings({openRewards}: {openRewards:()=>void}) {
       <div><dt>Settlement window</dt><dd>{days(program.settlement)}</dd></div>
     </dl>
     {program.phase === "Open" ? <section className="panel stack"><h3>Close intake</h3>
-      <p>New reports and deposits stop immediately. Existing reviews can continue for {days(program.settlement)}. This change is permanent.</p>
-      <button className="btn secondary" disabled={busy || !!program.pending} onClick={() => setConfirmation("closeIntake")}>Review closure</button>
+      <p>{v3 ? "New reports stop immediately. You can still add funds for accepted rewards." :
+        "New reports and deposits stop immediately."} Existing reviews can continue for {days(program.settlement)}. This change is permanent.</p>
+      <button className="btn secondary" disabled={busy || programBusy(program,project)} onClick={() => setConfirmation("closeIntake")}>Review closure</button>
     </section> : program.phase === "Intake closed" ? <section className="panel stack"><h3>Return available funds</h3>
-      <p>Reservation deadline · {new Date(program.refundAfter * 1000).toLocaleString("en-GB",{timeZoneName:"short"})}.
-        Reserved rewards remain claimable after the refund.</p>
+      <p>{v3 ? "Severity deadline" : "Reservation deadline"} · {new Date(program.refundAfter * 1000).toLocaleString("en-GB",{timeZoneName:"short"})}.
+        Reserved rewards remain claimable after the refund.{v3 && " A reward that still needs funds can’t be paid after it."}</p>
       {ready ? <small>The refund is available now.</small> :
-        <Countdown key={program.timestamp} seconds={program.refundAfter-program.timestamp}/>}
-      <button className="btn secondary" disabled={!ready || busy || !!program.pending} onClick={() => setConfirmation("refundAvailable")}>Review refund</button>
-    </section> : <p>{program.phase === "Draft" ? "Finalize a positive deposit to open the program." :
+        <Countdown key={program.timestamp} v3={v3} seconds={program.refundAfter-program.timestamp}/>}
+      <button className="btn secondary" disabled={!ready || busy || fundsBusy(program,project)} onClick={() => setConfirmation("refundAvailable")}>Review refund</button>
+    </section> : <p>{program.phase === "Draft" ? v3 ? "Set the rewards and first deposit in Funding to open the program." :
+      "Finalize a positive deposit to open the program." :
       "Reserved rewards remain claimable after the program settles."}</p>}
     <Assignment/>
     {confirmation && <Dialog title={close ? "Close intake permanently?" : "Refund available funds?"}
       close={() => setConfirmation(null)}>
       <strong>{title}</strong>
-      <p>{close ? "This program cannot reopen. New reports and deposits stop immediately. You have " +
+      <p>{close ? v3 ? "This program cannot reopen. New reports stop immediately. The triager has " +
+        days(program.settlement) + " to set severities for existing reports. You can add funds until you take the refund." :
+        "This program cannot reopen. New reports and deposits stop immediately. You have " +
         days(program.settlement) + " to reserve rewards for existing reports." :
         "The remaining unreserved amount will return to the customer wallet."}</p>
       {unknown ? <p role="alert">Unreserved report count unknown. Check Rewards before continuing.</p> :
         checking ? <p role="status">Checking accepted reports and reservations…</p> :
           <p role="status">{pending} accepted {pending === 1 ? "report" : "reports"} without a confirmed reservation.
-            {!close && " New reservations are closed."}</p>}
+            {!close && (v3 ? pending > 0 && " A reward that isn’t locked can’t be paid after the refund." : " New reservations are closed.")}</p>}
       <p>Reserved rewards remain claimable after settlement.</p>
       <button className="link" onClick={openRewards}>Review rewards</button>
       <div className="row"><button className="btn secondary" onClick={() => setConfirmation(null)}>Cancel</button>
-        <button className="btn danger" disabled={busy || checking || !!program.pending ||
+        <button className="btn danger" disabled={blocked || checking ||
           (close ? program.phase !== "Open" : !ready)} onClick={() => {
           setConfirmation(null);
           void run("Checking program state…", async () => ({ to: escrow.address,
-            data: encodeFunctionData({ abi: escrow.abi, functionName: confirmation }) }));
+            data: encodeFunctionData({ abi: escrow.abi, functionName: confirmation }) }), close ? "independent" : undefined);
         }}>{close ? "Close intake" : "Refund available"}</button></div>
     </Dialog>}
   </>;

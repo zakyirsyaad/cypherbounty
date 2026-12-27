@@ -2,11 +2,15 @@
 
 [Judge guide](frontend/docs/judges.md) · [Testnet evidence](backend/docs/testnet.md) · [Mainnet readiness](backend/docs/readiness.md) · [Bahasa Indonesia](README.id.md)
 
-A large bug bounty can signal the severity of a finding before a fix ships. CipherBounty lets customers fund a program, reserve a reward and pay a researcher without putting the amount in a public escrow event. Anyone can check the payment outcome.
+A large bug bounty can signal the severity of a finding before a fix ships. CipherBounty lets customers fund a program and pay a researcher without putting the amount in a public escrow event. Anyone can check the payment outcome.
 
-The [V2 escrow](backend/contracts/src/ProgramEscrowV2.sol) uses Zama fully homomorphic encryption (FHE) to check that a proposed reward is positive, within the program limit and covered by the **encrypted** balance. An invalid request reserves zero. The customer can revise it on the same award. A separate OpenPGP envelope protects the technical report.
+The [V3 escrow](backend/contracts/src/ProgramEscrowV3.sol) computes the reward from two encrypted inputs using Zama fully homomorphic encryption (FHE). The customer commits a reward for each severity when the program opens. The triager later sends only an encrypted severity. The contract picks the reward and locks it in full, or marks the award as waiting for funds. If the balance covers the reward, the customer can't hold it back. Neither input is published.
 
-**BSC Testnet only, chain 97.** Contracts are deployed with cUSDCMock. The web app and PostgreSQL run locally. Use synthetic reports, disposable test accounts and test tokens only. The contracts have not been independently audited.
+Before the first report, the contract also proves that every reward meets its public minimum and that the balance covers one Critical reward. A separate OpenPGP envelope protects the technical report.
+
+New programs use V3. On 27 December 2026 [one V3 program](https://testnet.bscscan.com/address/0xa840917B42093bD7b523f42420f3d29A1Ba5Cb7E) ran on BSC Testnet from deployment to [a paid award](https://testnet.bscscan.com/tx/0x82ff5f0ec0f1afc33b43d6bbc37dd98390ad6a826d9316b17b4824b1fb8d51ad). [A second one](https://testnet.bscscan.com/address/0x42501b9FFD94887EF58659C356bB1f3edBA8Fc10) kept a Critical reward waiting until the customer added funds, paid it in full and refunded the rest. Check both with `npm run testnet:verify:v3`. The rest of the testnet evidence below comes from V1 and V2, where the customer enters each reward and the contract checks it against the encrypted balance.
+
+**BSC Testnet only, chain 97.** V1 and V2 contracts are deployed with cUSDCMock. The web app and PostgreSQL run locally. Use synthetic reports, disposable test accounts and test tokens only. The contracts have not been independently audited.
 
 ## Review without a wallet
 
@@ -55,6 +59,7 @@ Use a second terminal at the repo root. Install PostgreSQL with `initdb`, `pg_ct
 npm run web:db
 npm run web:seed:lab
 npm run web:seed:release
+npm run web:seed:v3
 npm run web:index
 ```
 
@@ -76,6 +81,7 @@ Install [Foundry](https://getfoundry.sh/introduction/installation/) with Forge 1
 | `npm run demo:v2` | Run only the contract replay and compare its output with the walkthrough |
 | `npm run test:privacy` | Compare four reservations and 24 role checks against the playground. Uses Foundry FHEVM and disposable OpenPGP keys. |
 | `npm run test:web:v2` | One V2 award from browser consent to a jointly published summary. Requires the private PostgreSQL cluster, Foundry, web assets and free port 3099. |
+| `npm run test:web:v3` | One V3 program from encrypted opening to payout: a reward the balance can't cover, a top-up, the retry and a claim that runs beside a pending funds proof. Same requirements as V2. |
 | `npm run test:web:offline` | Check the catalog without PostgreSQL on port 3102 after a production build |
 | `npm run test:web:payment` | Exercise pending proofs, resume, consent and payment status with browser fixtures on port 3097 |
 | `npm run benchmark` | Measure local V2 contention, simulated service recovery and temporary database restores. See [timing results](backend/docs/benchmarks.md) for the optional live input-proof run. |

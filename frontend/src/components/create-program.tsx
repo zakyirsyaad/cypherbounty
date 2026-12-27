@@ -4,11 +4,12 @@ import { useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowUpRight, CheckCircle2, FileText, LockKeyhole } from "lucide-react";
 import type { Address, Hex } from "viem";
-import { policyHash, policySchema } from "@shared/policy";
-import { days, explorer, programPath, short, token, type Policy, type Project } from "@shared/program";
+import { policyHash } from "@shared/policy";
+import { automatic, days, explorer, programPath, short, token, type PerSeverity, type Policy, type Project } from "@shared/program";
 import { roleActions, rolePath } from "@/lib/roles";
 import { errorLabel, Notice } from "@/lib/api";
 import { rememberProgram } from "@/lib/program-memory";
+import { draftErrors, emptyDraft, minimumFields, parseDraft, readDraft, type Draft, type Field } from "@/lib/program-draft";
 import { useCatalog } from "@/lib/use-program";
 import { deployProgram, estimateDeployment, finishDeployment, pendingKey, restoreDeployment,
   type PendingDeployment } from "@/lib/create-program";
@@ -16,11 +17,9 @@ import { Back, CopyAddress, Dialog } from "./common";
 import { CopyPublic } from "./copy-public";
 import { AuthGate, requireSessionRole, useIdentity } from "./wallet";
 import { Amount } from "./rewards";
+import { MinimumRows, SeverityAmounts } from "./severity-amounts";
 import { GasBalance } from "./gas-balance";
 
-const emptyDraft = { title:"", description:"", scope:"", rules:"", cap:"", settlement:"2", triager:"" };
-type Draft = typeof emptyDraft & { testWindow?: boolean; editedAt?: number };
-type Field = keyof typeof emptyDraft;
 type Review = { policy: Policy; cost: string; gas: bigint };
 const subscribeHydration = () => () => {};
 
@@ -39,26 +38,8 @@ function draftLabel(draft: Draft) {
 }
 function savedDraft(owner?: Address): Draft | undefined {
   if (typeof window === "undefined") return;
-  try {
-    const stored = sessionStorage.getItem(draftKey(owner));
-    if (stored) {
-      const draft = JSON.parse(stored);
-      if (Object.keys(emptyDraft).every(key => typeof draft[key] === "string")) {
-        if (draft.settlement === "demo") return { ...draft, settlement: "2", testWindow: true };
-        return { ...draft, testWindow: draft.testWindow === true };
-      }
-    }
-  } catch { /* Draft storage is optional. */ }
-}
-
-function parseDraft(owner: Address, draft: Draft) {
-  const days = Number(draft.settlement);
-  return policySchema(owner).safeParse({
-    version: 2, title: draft.title, description: draft.description, rules: draft.rules,
-    cap: draft.cap, triager: draft.triager,
-    scope: draft.scope.split(/\r?\n/).map(s => s.trim()).filter(Boolean),
-    settlement: draft.testWindow ? 300 : Number.isInteger(days) ? days * 86400 : 0,
-  });
+  try { return readDraft(sessionStorage.getItem(draftKey(owner))); }
+  catch { /* Draft storage is optional. */ }
 }
 
 function ReviewPolicy({ policy, owner }: { policy: Policy; owner: Address }) {
@@ -68,6 +49,7 @@ function ReviewPolicy({ policy, owner }: { policy: Policy; owner: Address }) {
       <li key={item}>{item}</li>)}</ul></div>
     <div><h3>Rules</h3><p className="multiline">{policy.rules}</p></div>
     <dl className="facts settings">
+      {policy.minimums && <MinimumRows minimums={policy.minimums}/>}
       <div><dt>Maximum reward</dt><dd>{policy.cap} cUSDCMock</dd></div>
       <div><dt>Settlement window</dt><dd>{days(policy.settlement)}</dd></div>
       <div><dt>Customer</dt><dd><code>{owner}</code></dd></div>
@@ -92,7 +74,7 @@ function Created({ project }: { project: Project }) {
     <div className="stack-tight">
       <h2>Invite your triager</h2>
       <p>Send the workspace link to <code>{short(project.triager)}</code> so they can register a report key.
-        You can fund the escrow while you wait. Reports open once you approve the key and finalize a deposit.</p>
+        You can {automatic(project) ? "set the rewards and make the first deposit" : "make the first deposit"} while you wait. Reports open once you approve the key and finalize the opening.</p>
       <div className="row"><CopyPublic project={project}/></div>
     </div>
     <div className="end-actions">
@@ -114,13 +96,7 @@ export function CreateProgram() {
   const [validate,setValidate] = useState(false);
   const [storageFailed,setStorageFailed] = useState(false);
   const parsed = account ? parseDraft(account,draft) : undefined;
-  const errors: Partial<Record<Field,string>> = {};
-  if (validate && parsed && !parsed.success) {
-    for (const issue of parsed.error.issues) {
-      const field = (issue.path[0] ?? "settlement") as Field;
-      errors[field] ??= field === "settlement" ? "Enter a whole number from 1 to 365." : issue.message;
-    }
-  }
+  const errors = validate && parsed ? draftErrors(parsed) : {};
   const hydrated = useSyncExternalStore(subscribeHydration, () => true, () => false);
   const testWindow = hydrated && draft.testWindow === true;
   const [review,setReview] = useState<Review>();
@@ -275,6 +251,10 @@ export function CreateProgram() {
                 <label>Triager wallet<input {...bind("triager")} required spellCheck={false}
                   maxLength={42} placeholder="0x…"/>{feedback("triager")}
                   <small>Choose a separate wallet. A replacement must accept the role and receive a new key approval.</small></label>
+                <SeverityAmounts legend="Minimum reward per severity" names={minimumFields} errors={minimumFields.map(f => errors[f])}
+                  hint="Researchers see these minimums. You set the exact rewards when you open the program, and those stay encrypted."
+                  values={minimumFields.map(f => draft[f]) as PerSeverity<string>}
+                  onChange={(index,value) => change(minimumFields[index],value)}/>
                 <Amount label="Maximum reward per report" name="cap" error={errors.cap} value={draft.cap} onChange={v => change("cap",v)}/>
                 {!testWindow && <label>Settlement window (days)<input {...bind("settlement")} type="number" required min={1} max={365} step={1}/>
                   {feedback("settlement")}
@@ -282,8 +262,8 @@ export function CreateProgram() {
                 <label className="check"><input type="checkbox" checked={testWindow}
                   onChange={e => change("testWindow",e.target.checked)}/>
                   Use a five-minute window for a test run</label>
-                {testWindow && <p>After intake closes you’ll have just five minutes to reserve rewards.
-                  Unreserved reports will lose eligibility.</p>}
+                {testWindow && <p>After intake closes the triager has just five minutes to set severities.
+                  Reports without one will lose eligibility.</p>}
               </section>
             </fieldset>
           </form>}
@@ -304,7 +284,7 @@ export function CreateProgram() {
             </dl>
             {account && <GasBalance account={account} estimated={review?.cost}/>}
             <p className="hint"><FileText size={16}/>All program details are public. Use synthetic test data only.</p>
-            <p className="hint"><LockKeyhole size={16}/>After deployment, approve the triager’s report key and fund the escrow to open submissions.</p>
+            <p className="hint"><LockKeyhole size={16}/>After deployment, approve the triager’s report key, then set the rewards and make the first deposit to open submissions.</p>
             {registry.error && <div className="notice">
               <p role="alert">The program registry is unavailable. You can keep editing. Retry before deploying.</p>
               <button className="btn secondary" disabled={registry.isFetching} onClick={() => registry.refetch()}>

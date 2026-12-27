@@ -50,8 +50,8 @@ test("idempotent upload, role isolation, rate limits and concurrent decisions in
   assert.deepEqual(saved.map(res=>res.status).sort(),[200,201]);
   assert.equal((await submit(wallet,payload)).status,200);
   await assert.rejects(submit(wallet,payload),{status:429});
-  for (let n=0;n<12;n++) await rateLimit(unrelated.address,"nonce");
-  await assert.rejects(rateLimit(unrelated.address,"nonce"),{status:429});
+  for (let n=0;n<12;n++) await rateLimit(unrelated.address,"note");
+  await assert.rejects(rateLimit(unrelated.address,"note"),{status:429});
   const list = async (address, view) => (await reports(address,view)).json();
   assert.equal((await list(wallet,"mine")).length,1);
   assert.equal((await list(triager,"inbox")).length,1);
@@ -160,6 +160,16 @@ test("idempotent upload, role isolation, rate limits and concurrent decisions in
       await assert.rejects(save(sandbox,paid,{getChainId:async()=>56}),{status:422});
       await assert.rejects(save(sandbox,paid,{getBlockNumber:async()=>blockNumber+1n}),{status:409});
       await assert.rejects(save(sandbox,paid,{getBlock:async()=>({hash:zeroHash})}),{status:409});
+      // V3 authorizes and locks a reward in one transaction, so its receipt holds two escrow events.
+      const event = (eventName,args,data,logIndex) => ({...other.logs[0],logIndex,data,
+        transactionHash:toHex(9n,{size:32}),topics:encodeEventTopics({abi:escrow.abi,eventName,args})});
+      const locked = {...other,transactionHash:toHex(9n,{size:32}),logs:[
+        event("AwardAuthorized",{awardId,recipient:wallet},"0x",1),
+        event("Requested",{id:1n,operation:2,awardId},toHex(5n,{size:32}),2)]};
+      const saveAs = role => indexReceipt(project,locked.transactionHash,wallet,{receipt:async()=>locked,
+        rpc:{getBlockNumber:async()=>blockNumber+2n,getChainId:async()=>97,getBlock:async()=>({hash:blockHash})}},role);
+      await assert.rejects(saveAs("researcher"),{status:403});
+      await saveAs("triager");
       await save(project,other);
       await save(sandbox,tx(escrow.address,3,0));
       await save(sandbox,tx(escrow.address,4,2));

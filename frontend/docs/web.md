@@ -3,7 +3,7 @@
 ## Lihat hasil tanpa wallet
 
 1. Ikuti [setup lokal](../../README.id.md#coba-dari-komputer-sendiri). [Beranda](http://127.0.0.1:3097/), [guided demo](http://127.0.0.1:3097/demo), [playground](http://127.0.0.1:3097/demo/playground) dan katalog contoh bisa digunakan tanpa PostgreSQL. Untuk registry aktif dan workspace, jalankan `npm run web:db`. PostgreSQL memakai Unix socket privat di `~/.local/share/cipherbounty/web-db` pada port 5497. Skrip menerapkan [migrasi](../../backend/db/migrations) berurutan dan dapat dijalankan ulang.
-2. Pilih [Explore bounties](http://127.0.0.1:3097/programs) di kanan atas atau langsung dari beranda ponsel. Cari program berdasarkan nama, alamat atau scope. Saat registry aktif, pilih **Version** untuk menyaring V1 atau V2 dan **Sort by → Highest reward** untuk membandingkan batas per reward dalam cUSDCMock. Katalog memeriksa hingga delapan escrow per halaman. **My programs** menampilkan program yang dikelola wallet aktif.
+2. Pilih [Explore bounties](http://127.0.0.1:3097/programs) di kanan atas atau langsung dari beranda ponsel. Cari program berdasarkan nama, alamat atau scope. Saat registry aktif, pilih **Version** untuk menyaring V1, V2 atau V3 dan **Sort by → Highest reward** untuk membandingkan batas per reward dalam cUSDCMock. Katalog memeriksa hingga delapan escrow per halaman. **My programs** menampilkan program yang dikelola wallet aktif.
 3. Buka **CipherBounty Relay** setelah `npm run web:seed:release`. **Overview** menunjukkan customer dan perubahan triager. **Rules** memuat komitmen kebijakan. **Onchain activity** menghubungkan hasil operasi dengan BscScan. Periksa dua deposit, pergantian triager, klaim berstatus **Paid** dan refund.
 4. Seed hanya memulihkan metadata publik. Laporan dan persetujuan offchain milik instalasi lain tetap berada di instalasi tersebut. Untuk melihat alur review secara otomatis tanpa membeli token, jalankan `npm run test:web:disclosure` setelah build produksi. Tes memakai tiga browser, server lokal sementara di 3098, identitas sintetis, PostgreSQL terpisah dan status escrow simulasi.
 
@@ -22,7 +22,7 @@ Jika masuk dari formulir atau tautan laporan, klik **Choose role** dan pilih per
 | Peran dan tautan login | Dashboard | Tugas |
 | --- | --- | --- |
 | [Researcher](http://127.0.0.1:3097/login/researcher) | [`/dashboard`](http://127.0.0.1:3097/dashboard) | Lanjutkan draf, pantau laporan lintas program dan klaim reward. |
-| [Customer](http://127.0.0.1:3097/login/customer) | [`/customer`](http://127.0.0.1:3097/customer) untuk Sandbox atau `/programs/{vault}/customer` | Buat program, danai escrow, setujui kunci triager dan tentukan reward. |
+| [Customer](http://127.0.0.1:3097/login/customer) | [`/customer`](http://127.0.0.1:3097/customer) untuk Sandbox atau `/programs/{vault}/customer` | Buat program, danai escrow, setujui kunci triager dan tetapkan reward. |
 | [Triager](http://127.0.0.1:3097/login/triager) | [`/triage`](http://127.0.0.1:3097/triage) untuk Sandbox atau `/programs/{vault}/triage` | Buka **Report inbox**, tinjau laporan dan otorisasi penerima reward. |
 
 Ganti `{vault}` dengan alamat escrow. **Customer** adalah pemilik program (`owner`) yang disebut sponsor di [komentar kontrak](../../backend/contracts/src/ProgramEscrowV2.sol#L11). Pesan persetujuan kunci triager dan publikasi yang baru menggunakan nama Customer. Aplikasi tetap memverifikasi persetujuan lama yang sudah tersimpan dengan nama Sponsor.
@@ -53,11 +53,11 @@ Jika isian tamu dan wallet berbeda, pilih versi di **Choose a draft**. Keduanya 
 
 Siapkan **tiga wallet testnet terpisah** untuk customer, triager dan researcher. Gunakan profil browser terpisah supaya cookie tidak saling menggantikan. Sediakan tBNB untuk gas transaksi masing-masing. Gunakan origin `http://127.0.0.1:3097` secara konsisten. SIWE, persetujuan kunci, persetujuan reward, tanda tangan disclosure dan izin dekripsi tidak memerlukan gas.
 
-1. **Customer** membuka [Create program](http://127.0.0.1:3097/programs/new) dan memasukkan nama, deskripsi, maksimal 12 item scope, aturan, wallet triager dan batas per reward dengan maksimal enam desimal. Semua kolom ini publik. Pilih 1–365 hari atau **Use a five-minute window for a test run**. Saat opsi uji dimatikan, jumlah hari sebelumnya kembali. Hitungan dimulai saat intake ditutup.
-2. Hubungkan wallet, pilih **Sign in** lalu **Review program**. Periksa chain 97, alamat, batas dan biaya gas perkiraan. **Deploy program** membuat escrow V2 baru dalam fase `Draft`. API menunggu tiga konfirmasi dan memeriksa transaksi CREATE, kode, token, peran dan [komitmen kebijakan](../../backend/shared/policy.ts). Simpan teks kebijakan di database karena yang dicatat kontrak hanya hash.
+1. **Customer** membuka [Create program](http://127.0.0.1:3097/programs/new) dan memasukkan nama, deskripsi, maksimal 12 item scope, aturan, wallet triager, minimum reward untuk Low, Medium, High dan Critical, serta batas per reward dengan maksimal enam desimal. Semua kolom ini publik. Reward yang sebenarnya ditetapkan saat program dibuka dan tetap terenkripsi. Pilih 1–365 hari atau **Use a five-minute window for a test run**. Saat opsi uji dimatikan, jumlah hari sebelumnya kembali. Hitungan dimulai saat intake ditutup.
+2. Hubungkan wallet, pilih **Sign in** lalu **Review program**. Periksa chain 97, alamat, batas dan biaya gas perkiraan. **Deploy program** membuat escrow V3 baru dalam fase `Draft`. API menunggu tiga konfirmasi dan memeriksa transaksi CREATE, kode, token, peran dan [komitmen kebijakan](../../backend/shared/policy.ts). Simpan teks kebijakan di database karena yang dicatat kontrak hanya hash.
 3. **Customer** memilih **Copy workspace link** untuk dibagikan ke triager. **Triager** membuka tautan, masuk, membuat kunci laporan di **Encryption** dengan passphrase tersendiri dan memilih **Save backup**. Pilih **Copy fingerprint** dan sampaikan fingerprint lengkap kepada customer lewat jalur tepercaya. Simpan file cadangan dan passphrase secara terpisah.
 4. **Customer** mencocokkan alamat dan fingerprint lengkap di **Review key** → **Approve key**. Pada V2, persetujuan ini berlaku untuk escrow dan penugasan aktif. Kunci customer bersifat opsional untuk membuka program. Di **Funding**, pilih **Set up recommendation key** untuk menerima rekomendasi privat dan menyetujui disclosure.
-5. **Customer** mendanai program di **Funding**. Intake memerlukan deposit positif dan persetujuan kunci sebelum form siap digunakan. Di dashboard program, **My reports** dan **Rewards**, cek pemilih **Program** agar alamat escrow sesuai.
+5. **Customer** membuka program di **Funding**. Isi reward untuk keempat tingkat dan deposit pertama, lalu pilih **Review opening** → **Open program** → **Finalize opening**. Kontrak memeriksa bahwa tiap reward memenuhi minimumnya, urutannya tidak menurun, dan deposit cukup untuk satu reward Critical. Jika salah satu gagal, token tidak berpindah dan isian bisa dikirim ulang. Reward tidak bisa diubah setelah program terbuka. Program V2 dibuka dengan deposit positif pertama. Form laporan siap dipakai setelah kunci triager juga disetujui. Di dashboard program, **My reports** dan **Rewards**, cek pemilih **Program** agar alamat escrow sesuai.
 
 ## Deposit, top-up dan refund
 
@@ -65,11 +65,26 @@ Di **Funding** → **Prepare test tokens**, masukkan jumlah USDCMock, misalnya `
 
 Pilih **Authorize** untuk memberi escrow izin operator cUSDCMock selama 30 menit. Masukkan `3`, lalu **Review deposit** → **Deposit funds**. Tunggu konfirmasi dan selesaikan **Finalize deposit** dengan bukti Zama. Cek **Available balance** → **Reveal**. Ulangi dengan `2` untuk top-up dan cabut izin operator lewat **Revoke** setelah selesai. Transfer langsung ke escrow tidak masuk saldo tersedia.
 
-Di **Settings** → **Review closure**, periksa nama program, durasi penyelesaian dan jumlah laporan yang diterima tanpa reservasi terkonfirmasi. **Review rewards** membuka alokasi. Jika jumlah belum diketahui, periksa lagi sebelum melanjutkan. **Close intake** menghentikan deposit dan laporan baru secara permanen.
+Di **Settings** → **Review closure**, periksa nama program, durasi penyelesaian dan jumlah laporan yang diterima tanpa reservasi terkonfirmasi. **Review rewards** membuka alokasi. Jika jumlah belum diketahui, periksa lagi sebelum melanjutkan. **Close intake** menghentikan laporan baru secara permanen. Di V1 dan V2 deposit juga berhenti. Di V3 customer masih bisa menambah dana sampai refund selesai supaya reward yang menunggu dana tetap bisa dibayar.
 
 Tenggat tampil bersama zona waktu dan hitung mundur. Waktu blok menentukan kapan reservasi ditutup dan **Review refund** bisa digunakan. Setelah tenggat, **Accept without reward** hanya mencatat keputusan triager. Setelah refund difinalisasi, saldo tersedia kembali ke customer. Reward yang sudah dicadangkan masih dapat diklaim.
 
-## Laporkan dan bayar
+## Pembayaran di V3
+
+1. **Triager** memilih **Accept report** → **Confirm acceptance**, lalu **Final severity** → **Review severity** → **Set severity and lock reward**. Browser mengenkripsi pilihannya. Kontrak memilih reward dari tabel terenkripsi dan langsung menguncinya. Tingkat keparahan tidak bisa diubah setelah dikirim.
+2. Siapa pun memilih **Finalize reservation** setelah proof tersedia. Status menjadi **Reserved**, atau **Needs funds** jika saldo tidak cukup. Reward tidak pernah dipotong.
+3. Untuk **Needs funds**, customer menambah dana lalu memilih **Rewards** → **Try to lock reward**. Nominal yang dibutuhkan terlihat lewat **Reward to fund** → **Reveal**. Triager aktif juga bisa melakukannya. Researcher bisa mencoba sendiri selama triager belum diganti. Setelah itu tombolnya disembunyikan, karena aplikasi tidak bisa membaca apakah laporan diterima oleh triager lama atau baru.
+4. **Researcher** memilih **Claim reward** → **Finalize claim**. Customer juga bisa memilih **Send reward to researcher** dan membayar gasnya. Kontrak hanya mengirim token ke wallet researcher.
+
+Tiap reward punya proof sendiri, jadi beberapa reward dan satu operasi customer bisa berjalan bersamaan. Overview menampilkan **Proof of funds**. Status **Not current** berarti ada reward yang dikunci atau masih menunggu dana setelah bukti terakhir. Customer memperbaruinya lewat **Funding** → **Prove funds**.
+
+## Ubah cUSDCMock menjadi USDCMock
+
+Di **Rewards**, pilih **Convert to USDCMock**, isi jumlah, lalu **Review conversion** → **Convert publicly** → **Finish conversion**. **Jumlah ini publik.** Jika kamu mengubah tepat satu reward, orang bisa mengetahui nilai reward itu. Permintaan yang belum selesai disimpan di browser ini dan muncul lagi setelah halaman dimuat ulang. Jangan menghapus data browser sebelum konversi selesai. Jika saldo kurang, tidak ada token yang berpindah.
+
+## Laporkan dan bayar di V1 dan V2
+
+Bagian draf, kunci dan pengiriman laporan di bawah ini juga berlaku untuk V3.
 
 **My reports** → **Resume draft** menunjukkan draf lokal beserta waktu simpan dan kedaluwarsa. Setelah intake ditutup, pemilik tetap bisa membuka kunci, memeriksa lampiran, mengunduhnya atau menghapus draf. Pengiriman baru terkunci.
 
@@ -88,18 +103,18 @@ Pilih **Remove evidence** untuk melepas lampiran yang bermasalah atau **Discard 
 | Researcher | **Submit report** → **Sign in** → buat dan cadangkan kunci → isi laporan sintetis → **Encrypt & submit** | Wallet menandatangani consent EIP-712 untuk satu penerima dan satu award selama 30 hari. Simpan kunci dan passphrase secara terpisah. |
 | Researcher | **My reports** → **Unlock key** → buka laporan | Isi dan nama file hanya didekripsi di browser. **Lock** menutup tampilan dan melepas kunci dari komponen. |
 | Triager | **Report inbox** → buka laporan → **Start review** → **Write feedback** | Feedback hanya untuk penulis dan triager pengirim. **Confirm rejection** atau **Confirm duplicate** mengakhiri review tanpa reward. Periksa laporan atau pilih **Cancel** sebelum keputusan final. |
-| Triager | **Accept report** → **Confirm acceptance** → **Recommend a reward** → **Authorize reward** | Rekomendasi terenkripsi untuk customer terpisah dari feedback. Periksa penerima sebelum mengesahkannya di chain. |
-| Customer | **Reviews** → **Read note** → **Review reward** → isi nominal → **Review reservation** → **Reserve reward** → **Finalize reservation** | Periksa program, ID laporan, nominal dan alamat penerima lengkap sebelum menandatangani. Jika status menjadi **Needs revision**, perbaiki jumlah untuk award yang sama. **Show all rewards** kembali ke daftar lengkap. |
+| Triager (V1, V2) | **Accept report** → **Confirm acceptance** → **Recommend a reward** → **Authorize reward** | Rekomendasi terenkripsi untuk customer terpisah dari feedback. Periksa penerima sebelum mengesahkannya di chain. |
+| Customer (V1, V2) | **Reviews** → **Read note** → **Review reward** → isi nominal → **Review reservation** → **Reserve reward** → **Finalize reservation** | Periksa program, ID laporan, nominal dan alamat penerima lengkap sebelum menandatangani. Jika status menjadi **Needs revision**, perbaiki jumlah untuk award yang sama. **Show all rewards** kembali ke daftar lengkap. |
 | Researcher | **Rewards** → **Reveal** pada reserved reward → **Claim reward** → **Finalize claim** | Tunggu **Paid**. Periksa transfer aktual dan saldo token dengan izin dekripsi masing-masing. |
-| Researcher | **Add to private reputation** → **Include payout** | Hanya V2. Pilihan ini permanen dan terlihat publik. **Private earnings** menjumlahkan payout terpilih dalam escrow ini. Hanya wallet penerima bisa membuka totalnya. |
+| Researcher | **Add to private reputation** → **Include payout** | V2 dan V3. Pilihan ini permanen dan terlihat publik. **Private earnings** menjumlahkan payout terpilih dalam escrow ini. Hanya wallet penerima bisa membuka totalnya. |
 
 Contoh data aman untuk demo berupa laporan tentang label konfirmasi sintetis yang belum berubah setelah halaman dimuat ulang. Lampirkan maksimal tiga file nonkosong dengan ukuran gabungan 2 MiB. Format yang diterima adalah PNG, JPEG, TXT, PDF, WebM dan MP4. Nama dan isi file ada di dalam pesan terenkripsi. Jangan membuka hasil unduhan yang tidak dipercaya.
 
-## Ganti triager V2
+## Ganti triager
 
 Customer memilih **Triager**, memasukkan wallet baru dan mengonfirmasi **Review nomination** → **Nominate triager**. Sebelum diterima, customer bisa membatalkan nominasi. Wallet baru membuka **My work** → **Triager invitation** → **Accept triager role**. Setelah tiga konfirmasi, penugasan lama berakhir.
 
-Triager baru menyiapkan kunci dan customer mengulangi persetujuan fingerprint. Untuk setiap laporan lama yang boleh dialihkan, penulis membuka **My reports** → **Share with new triager**. Periksa alamat pengganti dan pilih **Re-encrypt and share**. Akses lama ke API ditutup. Salinan yang sudah diunduh tidak bisa ditarik kembali. V1 memakai triager tetap.
+Triager baru menyiapkan kunci dan customer mengulangi persetujuan fingerprint. Untuk setiap laporan lama yang boleh dialihkan, penulis membuka **My reports** → **Share with new triager**. Periksa alamat pengganti dan pilih **Re-encrypt and share**. Akses lama ke API ditutup. Salinan yang sudah diunduh tidak bisa ditarik kembali. Langkah ini berlaku untuk V2 dan V3. V1 memakai triager tetap.
 
 ## Konfirmasi perbaikan dan publikasi
 
@@ -119,11 +134,12 @@ Feedback, rekomendasi dan ringkasan yang sedang diedit disimpan terenkripsi di t
 | Transaksi belum muncul | Periksa hash di BscScan dan pilih **Check receipt**. Jika transaksi dipercepat atau dibatalkan, pilih **Sped up or cancelled?** dan masukkan hash pengganti yang terkonfirmasi. Aplikasi memeriksa pengirim dan nonce. Bila kedua penyedia tidak bisa memverifikasi nonce hash lama, tindakan tetap terkunci untuk mencegah pengiriman ganda. **Retry saving link** hanya mengulang pencatatan receipt. |
 | Consent kedaluwarsa | Sebelum otorisasi, gunakan **Renew consent in My reports** dari Rewards. Customer tidak menerima tenggat pribadi, nonce atau tanda tangan penulis lewat daftar reward. |
 | Bukti Zama terlambat | Periksa nomor operasi. Lanjutkan **Finalize** untuk ID yang sama setelah relayer siap. Siapa pun bisa membawa bukti valid. Jika sudah difinalisasi pihak lain, refresh status. |
-| Transfer klaim nol atau parsial | Nilai nol mengembalikan `Reserved`. Dalam `Reconcile`, V2 menyediakan **Claim remaining reward** untuk sisa. V1 perlu rekonsiliasi manual. |
+| Transfer klaim nol atau parsial | Nilai nol mengembalikan `Reserved`. Dalam `Reconcile`, V2 dan V3 menyediakan **Claim remaining reward** untuk sisa. V1 perlu rekonsiliasi manual. |
 | Consent kedaluwarsa | Pilih **Renew expired consent** di **My reports** selama jendela review masih terbuka dan award belum diotorisasi. |
 | Koneksi terputus saat submit | Buka **My reports** → **Resume draft** dengan wallet dan browser yang sama. Buka kunci agar aplikasi memeriksa ID kiriman. Bila sudah diterima, tanda terima akan muncul. Jika belum, gunakan **Retry submission** dengan ID dan persetujuan yang sama selama masih berlaku. Hindari menghapus draf sebelum status kiriman diketahui. |
 | Registrasi kunci terputus | Masukkan passphrase yang sama dan pilih **Sign and register key**. **Start over** memeriksa registrasi dan draf lokal sebelum menawarkan penghapusan kunci yang belum terdaftar. |
 | Kunci lokal hilang | Pilih **Use backup** atau **Restore key**. Periksa wallet dan program, lalu pilih file `.asc` dan masukkan passphrase laporan. Server tidak memegang kunci pemulihan. |
+| Diminta tanda tangan dekripsi lagi | Izin dekripsi hanya disimpan di memori tab, paling lama satu hari untuk satu wallet. Muat ulang, **Disconnect** atau sesi yang berakhir menghapusnya. |
 | Riwayat parsial | Pilih **Refresh** atau jalankan `npm run web:index`. Gunakan RPC dengan riwayat log lengkap melalui `CIPHERBOUNTY_LOG_RPC` bila perlu. Program yang belum terkonfirmasi tetap mengunci workspace privat. |
 
 ## API aplikasi

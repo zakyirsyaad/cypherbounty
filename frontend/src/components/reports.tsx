@@ -7,7 +7,8 @@ import type { PrivateKey } from "openpgp";
 import { ChevronDown, ChevronUp, LockKeyhole, RefreshCw } from "lucide-react";
 import { api, errorLabel } from "@/lib/api";
 import { signConsent } from "@/lib/consent";
-import { accepted as isAccepted, escrowAt, programApi, programPath, reviewOpen, short, type Report, type Review } from "@shared/program";
+import { accepted as isAccepted, automatic, awardLabel, escrowAt, programApi, programPath, reviewOpen, rewardEnded, short,
+  type Project, type Report, type Review } from "@shared/program";
 import { downloadEvidence } from "@/lib/evidence";
 import { useProgram, useProject } from "@/lib/use-program";
 import { useLinkedReport, useReports } from "@/lib/use-reports";
@@ -20,9 +21,10 @@ import { DraftResume, useSavedDraft } from "./draft-resume";
 import { PaymentProgress, RewardTerms } from "./payment-progress";
 import { Handoff, ReviewDetails } from "./review";
 import { AuthGate, type Session } from "./wallet";
+import { SeverityDecision } from "./severity-decision";
 import { useActions, useAward } from "./transactions";
 
-function Authorization({ report }: { report: Report }) {
+function Authorization({ report, reported }: { report: Report; reported: string }) {
   const project = useProject();
   const escrow = escrowAt(project.address);
   const { program, run, busy } = useActions();
@@ -32,6 +34,10 @@ function Authorization({ report }: { report: Report }) {
   if (!award.data) return <p role="status">Checking authorization…</p>;
   const expired = consent.deadline <= program.timestamp;
   const progress = <PaymentProgress award={award.data} program={program} project={project} role="triager" expired={expired}/>;
+  if (automatic(project)) return <div className="stack">
+    <p>Reward status · {awardLabel(award.data.state, project)}</p>{progress}
+    <SeverityDecision report={report} award={award.data} reported={reported}/>
+  </div>;
   if (award.data.state !== "Awaiting authorization" || !reviewOpen(program) || expired) return <>
     <p>Reward status · {award.data.state}</p>{progress}
   </>;
@@ -59,7 +65,9 @@ function Renewal({ report, busy, renew }: { report: Report; busy: boolean; renew
   if (accepted) {
     if (award.error) return <Retry retry={award.refetch} text={errorLabel(award.error)}/>;
     if (!award.data) return <p role="status">Checking authorization…</p>;
-    if (award.data.state !== "Awaiting authorization") return <p>Reward status · {award.data.state}</p>;
+    if (award.data.state !== "Awaiting authorization") {
+      return <p>Reward status · {awardLabel(award.data.state, project)}</p>;
+    }
   }
   return <>
     <RewardTerms project={project}/>
@@ -67,6 +75,8 @@ function Renewal({ report, busy, renew }: { report: Report; busy: boolean; renew
   </>;
 }
 
+const lockTerms = "You then set the final severity. The contract locks the matching reward if the balance covers it.";
+const reviewPeriod = (project: Project) => automatic(project) ? "review window" : "reservation window";
 const decisions = {
   Accepted: { title: "Accept this report?", action: "Confirm acceptance",
     detail: "You can then authorize a reward. The customer decides how much to reserve." },
@@ -84,11 +94,13 @@ function ConsentHint({ report }: { report: Report }) {
 }
 
 function EndedReward({ report }: { report: Report }) {
+  const project = useProject();
+  const program = useProgram();
   const award = useAward(report.awardId,report.author);
-  if (award.error || !award.data) return <p>Check Rewards for any existing reservation.</p>;
-  return ["Awaiting authorization","Eligible","Needs revision"].includes(award.data.state) ?
-    <p>The reservation window has ended. This report was accepted without a reward.</p> :
-    <p>Reward status · {award.data.state}</p>;
+  if (award.error || !award.data || !program.data) return <p>Check Rewards for any existing reservation.</p>;
+  return rewardEnded(award.data.state, program.data, project) ?
+    <p>The {reviewPeriod(project)} has ended. This report was accepted without a reward.</p> :
+    <p>Reward status · {awardLabel(award.data.state, project)}</p>;
 }
 
 function ReportRow({ report, secret, session, inbox, checkedAt, linked, onDecision, hint }: {
@@ -109,6 +121,7 @@ function ReportRow({ report, secret, session, inbox, checkedAt, linked, onDecisi
   const [error,setError] = useState("");
   const cache = useQueryClient();
   const { project, account } = session;
+  const v3 = automatic(project);
   useEffect(() => {
     if (!pendingRead) return;
     const selected = pendingRead;
@@ -148,7 +161,7 @@ function ReportRow({ report, secret, session, inbox, checkedAt, linked, onDecisi
       if (state !== "Accepted") return change("decision", { state, revision });
       const latest = await program.refetch();
       if (!latest.data || latest.error || reviewOpen(latest.data) === !!decision?.withoutReward) {
-        setError("The reservation window changed or could not be verified. Review the terms again.");
+        setError("The " + reviewPeriod(project) + " changed or could not be verified. Review the terms again.");
         return;
       }
       try { await change("decision", { state, revision, withoutReward: !!decision?.withoutReward }); }
@@ -160,8 +173,8 @@ function ReportRow({ report, secret, session, inbox, checkedAt, linked, onDecisi
     report.consent && report.consent.deadline * 1000 <= checkedAt;
   const confirmation = decision && (decision.state === "Accepted" && decision.withoutReward ? {
     title:"Accept without a reward?", action:"Confirm without reward",
-    detail:"The reservation window has ended. This decision records the finding only. No reward can be authorized or reserved.",
-  } : decisions[decision.state]);
+    detail:"The " + reviewPeriod(project) + " has ended. This decision records the finding only. No reward can be authorized or reserved.",
+  } : decision.state === "Accepted" && v3 ? { ...decisions.Accepted, detail: lockTerms } : decisions[decision.state]);
   const changed = decision?.state === "Accepted" && (!verified || canRenew === decision.withoutReward);
   return <li id={"report-" + report.id}>
     <button className="item" ref={trigger} aria-expanded={!!clear} disabled={busy || !!pendingRead} onClick={() => {
@@ -191,10 +204,11 @@ function ReportRow({ report, secret, session, inbox, checkedAt, linked, onDecisi
       {inbox && report.state === "Submitted" &&
         <button className="btn" disabled={busy} onClick={() => decide("In review")}>Start review</button>}
       {inbox && report.state === "In review" && <>
-        {!verified ? <Retry retry={program.refetch} text="Check the reservation window before accepting."/> :
-          <p>{canRenew ? "Only the customer can reserve funds after you authorize the researcher’s wallet." :
-            "The reservation window has ended. You can record acceptance without a reward."}
-            {deadline && " Reservation deadline · " + deadline}</p>}
+        {!verified ? <Retry retry={program.refetch} text={"Check the " + reviewPeriod(project) + " before accepting."}/> :
+          <p>{canRenew ? v3 ? "Accept only findings you can rate. " + lockTerms :
+            "Only the customer can reserve funds after you authorize the researcher’s wallet." :
+            "The " + reviewPeriod(project) + " has ended. You can record acceptance without a reward."}
+            {deadline && (v3 ? " Severity deadline · " : " Reservation deadline · ") + deadline}</p>}
         <div className="row">
           <button className="btn" disabled={busy || !verified} onClick={() => setDecision({
             state:"Accepted",revision:report.revision,withoutReward:!canRenew,
@@ -204,9 +218,9 @@ function ReportRow({ report, secret, session, inbox, checkedAt, linked, onDecisi
         </div>
         {decision && confirmation && <Dialog title={confirmation.title} close={() => setDecision(undefined)}>
           <div className="stack-tight"><small>{project.title} · {reference}</small><strong>{clear.title}</strong></div>
-          {changed ? <p role="alert">The reservation window changed. Cancel and review the updated terms.</p> :
+          {changed ? <p role="alert">The {reviewPeriod(project)} changed. Cancel and review the updated terms.</p> :
             <p>{confirmation.detail} This decision is final.</p>}
-          {decision.state === "Accepted" && deadline && <small>Reservation deadline · {deadline}</small>}
+          {decision.state === "Accepted" && deadline && <small>{v3 ? "Severity" : "Reservation"} deadline · {deadline}</small>}
           <div className="row">
             <button className="btn secondary" data-initial-focus onClick={() => setDecision(undefined)}>Cancel</button>
             <button className={decision.state === "Accepted" ? "btn" : "btn danger"} disabled={busy || changed}
@@ -214,14 +228,14 @@ function ReportRow({ report, secret, session, inbox, checkedAt, linked, onDecisi
           </div>
         </Dialog>}
       </>}
-      {inbox && isAccepted(report.state) && <Authorization report={report}/>}
+      {inbox && isAccepted(report.state) && <Authorization report={report} reported={clear.severity}/>}
       {!inbox && isAccepted(report.state) && verified && !canRenew && <EndedReward report={report}/>}
       {expired && (!isAccepted(report.state) || canRenew) &&
         <Renewal report={report} busy={busy} renew={() => act(async () =>
           change("consent", await signConsent(session, report.awardId)))}/>}
       {!inbox && isAccepted(report.state) &&
         <Link className="btn secondary" href={programPath(project, "rewards") + "#report-" + report.id}>Check rewards</Link>}
-      <ReviewDetails session={session} report={report} secret={secret} inbox={inbox} canRecommend={canRenew}/>
+      <ReviewDetails session={session} report={report} secret={secret} inbox={inbox} canRecommend={canRenew && !v3}/>
     </div>}
     {error && <p className="feedback" role="alert">{error}</p>}
   </li>;
@@ -305,15 +319,16 @@ export function SponsorReviews({session, onReviewReward, onLock}: {
 }) {
   const reports = useReports(session,"funding");
   const {program} = useActions();
+  const v3 = automatic(session.project);
   const [active,setActive] = useState<string>();
   return <>
     <div className="stack-tight"><h2>Accepted reports</h2>
-      <p>Read recommendations, record fixes and approve redacted summaries. Technical reports stay with researchers and triagers.</p>
+      <p>{v3 ? "Record" : "Read recommendations, record"} fixes and approve redacted summaries. Technical reports stay with researchers and triagers.</p>
     </div>
     <KeyGate session={session} onLock={onLock}>{secret => reports.error ?
       <Retry retry={reports.refetch} text={errorLabel(reports.error)}/> :
       !reports.data ? <p>Loading accepted reports…</p> : !reports.data.length ?
-        <Empty title="Ready for review">Accepted reports will appear here. Your key can receive private recommendations.</Empty> :
+        <Empty title="Ready for review">Accepted reports will appear here.{!v3 && " Your key can receive private recommendations."}</Empty> :
         <ul className="items reports">{reports.data.map(report =>
           <li key={report.id}>
             <button className="item" aria-expanded={active === report.id}
@@ -325,7 +340,7 @@ export function SponsorReviews({session, onReviewReward, onLock}: {
             </button>
             {active === report.id && <div className="details stack">
               <ReviewDetails session={session} report={report} secret={secret}
-                canRecommend={reviewOpen(program)} onReviewReward={onReviewReward}/>
+                canRecommend={reviewOpen(program) && !v3} onReviewReward={onReviewReward}/>
             </div>}
           </li>)}</ul>}
     </KeyGate>

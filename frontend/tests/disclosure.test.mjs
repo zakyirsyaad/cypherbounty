@@ -69,7 +69,8 @@ test("three signed-in browsers keep the reviews separate and require fresh conse
   const network = await awardChain("",project,writer.wallet.address,origin);
   const server = spawn(process.execPath,["--import","./frontend/tests/disclosure-rpc.mjs",
     "node_modules/next/dist/bin/next","start","frontend","-H","127.0.0.1","-p","3098"],
-    {env:{...process.env,CB_DISCLOSURE_RPC:network.url,CIPHERBOUNTY_ORIGIN:origin,NEXT_TELEMETRY_DISABLED:"1"},stdio:"ignore"});
+    {env:{...process.env,CB_DISCLOSURE_RPC:network.url,CIPHERBOUNTY_ORIGIN:origin,CIPHERBOUNTY_BIND:"127.0.0.1",
+      NEXT_TELEMETRY_DISABLED:"1"},stdio:"ignore"});
   let browser;
   const unexpected = [], signatures = [], actions = [];
   try {

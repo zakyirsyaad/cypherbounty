@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { encodeEventTopics, toHex, zeroAddress, zeroHash } from "viem";
 import { createReceiptReader, dataSeedUrl, publicNodeUrl } from "../../backend/packages/chain/src/history.ts";
-import { createActivityReader } from "../../backend/server/chain.ts";
+import { createActivityReader, decodeActivity } from "../../backend/server/chain.ts";
 import { escrow } from "../../backend/shared/program.ts";
 import demo from "../../backend/packages/chain/deployments/bsc-testnet.json" with { type: "json" };
 import web from "../../backend/packages/chain/deployments/bsc-web.json" with { type: "json" };
@@ -91,4 +91,12 @@ test("missing or invalid receipts cannot turn an outage into a successful empty 
   const invalid = async hash => ({...receipt(hash),status:"reverted"});
   await assert.rejects(createActivityReader(rpc,invalid)(),/Activity unavailable/);
   await assert.rejects(createActivityReader({...rpc,getLogs:missing},missing)(),/Activity unavailable/);
+});
+
+test("openings and funds proofs from a V3 program appear in the public history", () => {
+  const logs = [[5,1],[6,1],[6,0]].map(([operation,outcome],logIndex) => ({...event(paid,tip,logIndex),
+    topics:encodeEventTopics({abi:escrow.abi,eventName:"Finalized",args:{id:BigInt(logIndex+1),operation,awardId:zeroHash}}),
+    data:toHex(outcome,{size:32})}));
+  assert.deepEqual(decodeActivity(escrow.address,logs,tip,tip).map(row=>[row.action,row.outcome]),
+    [["Opening","Confirmed"],["Funds proof","Confirmed"],["Funds proof","Declined"]]);
 });

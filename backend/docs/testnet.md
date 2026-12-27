@@ -7,7 +7,39 @@ npm run testnet:verify
 npm run testnet:verify:web
 npm run testnet:verify:lab
 npm run testnet:verify:release
+npm run testnet:verify:v3
 ```
+
+## CipherBounty Severity V3
+
+Pada 27 Desember 2026 [skrip V3](../scripts/testnet-v3.mjs) menjalankan satu program dari deploy sampai satu reward dibayar dengan tiga wallet uji baru. [Manifest](../packages/chain/deployments/bsc-v3.json) memuat 13 transaksi. [Verifier](../scripts/verify-v3.mjs) mencocokkan bytecode, kebijakan, pengirim, target, urutan operasi, hasil KMS, biaya dan status akhir tanpa wallet.
+
+| Tahap | Bukti BscScan | Hasil |
+| --- | --- | --- |
+| Deploy | [Blok 150897220](https://testnet.bscscan.com/tx/0xee77cb1cd5da99aad83a193bfcc22bd569c160b45a4afd7421d3eecbc2b76c48) | [Escrow V3](https://testnet.bscscan.com/address/0xa840917B42093bD7b523f42420f3d29A1Ba5Cb7E) dengan batas 5 cUSDCMock dan minimum publik 0,25, 0,5, 1 dan 3. |
+| Persiapan | [Mint](https://testnet.bscscan.com/tx/0x18239a1b616379f0b59ae3b5310f28617e90c1df27f34aa880c7c06b6e257932) · [Approve](https://testnet.bscscan.com/tx/0xce24dd9361bbdf6dd4b027ac5312bf2786929afb66386188e7334715941a9c8e) · [Wrap](https://testnet.bscscan.com/tx/0x6068b15d70df23d0d1a25b96eeefec6ff460402788357bdacc0db8b8f6947009) | 10 USDCMock menjadi 10 cUSDCMock. |
+| Pembukaan | [Izin operator](https://testnet.bscscan.com/tx/0x7336f882ca2c3b9e3470430a8e9622fc6a4adb8d35a16798c994f423582fba6d) · [Open](https://testnet.bscscan.com/tx/0x9020b59a520118bbe936f8ea32853eb81f1179122e5447397aa78cf8f13747d9) · [Cabut izin](https://testnet.bscscan.com/tx/0xeef370326b7b14004969de3b1ec2ee0650e8e92a8ca3a8f6be07a7bac65b0013) · [Finalisasi](https://testnet.bscscan.com/tx/0x7772751aebe07a35b96052ff26f35031996213b05858cddc1cce269438e63cbf) | Empat reward terenkripsi dan deposit lolos pemeriksaan kontrak. Program terbuka. |
+| Otorisasi | [Gas triager](https://testnet.bscscan.com/tx/0x34021a86a71fd199906733040e6230b85ffc81154f5c4b057791e7917b1be47a) · [Severity terenkripsi](https://testnet.bscscan.com/tx/0x632f17765e38824e24f19ef9520141fe0cbfff09d1d6679ffa866e1ffe21659b) · [Finalisasi](https://testnet.bscscan.com/tx/0x3a2398deb4df02db01751052f85559bd7f2dab3055e222a6fadfa454b56a3534) | Kontrak memilih dan mengunci reward High sebesar 2. Customer tidak mengisi nominal. |
+| Klaim | [Klaim oleh sponsor](https://testnet.bscscan.com/tx/0xc9dbb6407f7d3480178144ad399c77eeede8702ebead1a0bb48b3f96ea4224af) · [Finalisasi](https://testnet.bscscan.com/tx/0x82ff5f0ec0f1afc33b43d6bbc37dd98390ad6a826d9316b17b4824b1fb8d51ad) | `Paid`. Transfer aktual dan kenaikan saldo penerima sama-sama 2. Saldo tersedia 8. |
+
+Dari otorisasi sampai `Paid` tercatat 31 detik dalam empat transaksi. Angka ini berasal dari skrip, jadi tidak setara dengan alur Relay lewat browser. Pada akhir uji, wallet penerima punya 0 tBNB dan belum pernah mengirim transaksi. Biaya gas total **0,0009007762 tBNB**, di luar 0,0003 tBNB yang dikirim ke triager. Nominal dan severity di atas adalah nilai sintetis yang tertulis di skrip. Event dan calldata hanya memuat bentuk terenkripsinya.
+
+Program tetap `Open`. Rotasi triager dan alur lewat browser belum diuji di testnet untuk V3.
+
+## CipherBounty Shortfall V3
+
+Program kedua pada hari yang sama menguji dana kurang sampai refund dengan wallet yang sama. [Manifest](../packages/chain/deployments/bsc-v3-shortfall.json) memuat 26 transaksi, dan `npm run testnet:verify:v3` memeriksa kedua program V3.
+
+| Tahap | Bukti BscScan | Hasil |
+| --- | --- | --- |
+| Pembukaan | [Deploy](https://testnet.bscscan.com/tx/0x00dfcd8dc9859f56f259f68d7e3076241b3fb8ac70f50fb26f83a47567205aaf) · [Wrap](https://testnet.bscscan.com/tx/0x73d90ee33c5f1e5839bfdfa175d86f14371a5b4c1cb7aceb5fc0970d98646dc3) · [Open](https://testnet.bscscan.com/tx/0x5736a6b06a5ef772085acd399006ee30df00ad26116c62dda244bdfcc6290a8e) · [Finalisasi](https://testnet.bscscan.com/tx/0xec6ee586163ecaafbe4639b7a89a607cd0d425dfe58c351e00f495985c10c6a2) | [Escrow V3](https://testnet.bscscan.com/address/0x42501b9FFD94887EF58659C356bB1f3edBA8Fc10) terbuka dengan deposit 5, cukup untuk satu reward Critical. |
+| Dua reward sekaligus | [High](https://testnet.bscscan.com/tx/0xc808ee71de27ddab8c855250dce06d2bcae09ea2cb5ec6db0047edfa5aa8f051) · [Critical](https://testnet.bscscan.com/tx/0x84120611de96bb971f2387f5e5afa9d036eb58bf6ced29541909bcd33b9ecfbc) | Keduanya diajukan sebelum ada yang difinalisasi. High mengunci 2, sehingga tersisa 3. |
+| Dana kurang | [Finalisasi Critical](https://testnet.bscscan.com/tx/0xe705966c1356028bb1eafbba790a447e79e53c2602035bf363d592fbc7839d8c) · [Finalisasi High](https://testnet.bscscan.com/tx/0xcd9c8cacda6fbc8ba1e807d133bc71b7ad997198251f1632775216d79055df45) | Permintaan kedua difinalisasi lebih dulu dan berstatus `NeedsFunds`. Kontrak tidak memotong reward 5 menjadi 3. High berstatus `Reserved`. |
+| Tambah dana | [Top-up](https://testnet.bscscan.com/tx/0x627377ced70cca9f95c50190ec6ef91f9c9c8c5cf252c6e733ddc5776b33adee) · [Finalisasi](https://testnet.bscscan.com/tx/0x9b5d3e06f84f35cfe18dbb667717a6ef0546684fd5e14ef38a0fa4653aae6124) · [Coba lagi](https://testnet.bscscan.com/tx/0x1e1f7e756674704ce5c8b79e8c426577423408061060e65e3236949d700d29bc) · [Finalisasi](https://testnet.bscscan.com/tx/0x98f496127dc2cf8f97d7dcab0a32b3f4e58d09a8f7bf64255297ff855374e6a3) | Deposit 4 menaikkan saldo menjadi 7. Reward Critical terkunci penuh sebesar 5. |
+| Klaim | [Klaim High](https://testnet.bscscan.com/tx/0x6ff13e8544c828fbc1a30a7e907546818ac8fa727dca7c4632dfd22af97fd748) · [Klaim Critical](https://testnet.bscscan.com/tx/0x3aad6d0d95937f9ab3dcfa722bea05190e3a6a90687c59de5caa2913948fe1e4) · [Finalisasi Critical](https://testnet.bscscan.com/tx/0x5bfe8c3433dbbe833ab7d911b85711f59f10ee2345020b82e944c95a89e3a16a) · [Finalisasi High](https://testnet.bscscan.com/tx/0xf82c7b12aa0c740fbd0fcb79d682104e474d73b9eed9583a641a470787dc9802) | Keduanya `Paid` dan difinalisasi dalam urutan terbalik. Saldo penerima naik 7. |
+| Penutupan | [Tutup intake](https://testnet.bscscan.com/tx/0x79b4a0e353b998bac0df5466903d09e1233d7c4875c40d10580d60e820dd56b0) · [Refund](https://testnet.bscscan.com/tx/0xa3fd3ec21ad5a5f8f27616f198454ec7c45b6fcc3906b562d895d8054ebd65c9) · [Finalisasi](https://testnet.bscscan.com/tx/0x2ce2baf4162c3969e613f4b28f5543be8476962470275d558ddbeb6085bb45e3) | Setelah jendela lima menit, saldo sponsor naik 2. Saldo tersedia 0 dan fase `Settled`. |
+
+Hasil `Failed` pada reservasi terlihat publik. Orang luar tahu saldo tidak menutup reward itu, tetapi tidak tahu nominal, saldo atau severity-nya. Mint, approve dan wrap memperlihatkan total 9 USDCMock. Biaya gas total **0,0014764386 tBNB**, di luar 0,0003 tBNB untuk triager. Nominal di tabel adalah nilai sintetis dari skrip dan sudah dicocokkan lewat dekripsi oleh wallet yang berhak.
 
 ## CipherBounty Relay V2
 
