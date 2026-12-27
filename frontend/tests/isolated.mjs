@@ -45,7 +45,8 @@ export function rpcFor(project) {
     },
     multicall: async ({contracts}) => {
       const values = {owner:project.owner,triager:project.triager,token,phase:1,maxReward:parseAmount(project.cap),
-        settlementWindow:project.settlement,refundAfter:0n,pendingId:0n,pendingOperation:0,pendingAward:zeroHash,policyHash:project.policyHash};
+        settlementWindow:project.settlement,refundAfter:0n,pendingId:0n,pendingOperation:0,pendingAward:zeroHash,policyHash:project.policyHash,
+        minimums:project.minimums?.map(parseAmount),fundsProven:false};
       return contracts.map(c => values[c.functionName]);
     },
   };

@@ -96,6 +96,7 @@ What V3 changes for callers:
 - `program.pending` holds only the customer's operation (opening, deposit, funds proof, refund). Each award has its own, read with `operationOf(awardId)` into `award.operation`. Use `programBusy()` and `fundsBusy()` instead of testing `program.pending`.
 - There is no reward amount form. `authorizeAward` picks and locks the reward. Status 3 is `NeedsRevision` in V1 and V2 but `NeedsFunds` in V3. Label it with `awardLabel()`.
 - Anyone can send `claim`. The tokens still go only to the recipient.
+- The triager's note to the customer is `brief` (text only), not `recommendation`. `noteKinds(project)` in `backend/shared/correspondence.ts` decides, and `006_note_kinds.sql` has the database constraint.
 - The server must never receive the reward table, a severity or an amount. The V3 integration test fails if a request has a field with one of those names.
 
 The Sandbox is hardcoded in `backend/shared/program.ts` and has no `programs` row, but its reports, keys and receipts are in the database, so do not inner-join `programs`. It is also exempt from customer approval of the triager key. It owns the short URLs (`/reports`, `/api/reports`), while other programs use `/programs/{vault}/...`. Build paths with `programPath()` and `programApi()`.

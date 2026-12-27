@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Address } from "viem";
+import { noteKinds } from "@shared/correspondence";
 import { accepted, rotates, type Project, type Review } from "@shared/program";
 import { db } from "./db";
 import { json, Problem, rateLimit, requireRole, type LoginRole } from "./request";
@@ -60,13 +61,13 @@ const shortCipher = z.string().max(65536).startsWith("-----BEGIN PGP MESSAGE----
 export async function addNote(wallet: Address, project: Project, id: string, data: unknown) {
   const row = await authorizedCase(wallet,project,id);
   if (!row.reviewer) throw new Problem(403, "Only the assigned triager can send a review note.");
-  const input = z.strictObject({ kind: z.enum(["feedback","recommendation"]), ciphertext: shortCipher }).parse(data);
-  const recommendation = input.kind === "recommendation";
-  if (row.state === "Submitted" || (recommendation && row.state !== "Accepted")) {
-    throw new Problem(409, "Start a review first. Recommendations require acceptance.");
+  const input = z.strictObject({ kind: z.enum(noteKinds(project)), ciphertext: shortCipher }).parse(data);
+  const forCustomer = input.kind !== "feedback";
+  if (row.state === "Submitted" || (forCustomer && row.state !== "Accepted")) {
+    throw new Problem(409, "Start a review first. Notes to the customer require acceptance.");
   }
   await rateLimit(wallet,"note");
-  const recipient = recommendation ? project.owner : row.author;
+  const recipient = forCustomer ? project.owner : row.author;
   const ciphertext = await sealedFor(input.ciphertext, project, wallet, recipient);
   const result = await db.query(
     `INSERT INTO report_notes(report_id,kind,sender,recipient,epoch,ciphertext)

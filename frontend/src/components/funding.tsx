@@ -66,7 +66,7 @@ export function Funding() {
           <h2>{opening ? "Open the program" : "Add funds"}</h2>
           <p>You’ll need tBNB for gas. Each step requires a separate wallet confirmation.</p>
           <PrepareTokens onWrapped={setWrapped}/>
-          {wrapped && <p className="hint" role="status">Wrapped {wrapped} cUSDCMock. You can reuse this amount in step 3.</p>}
+          {wrapped && <p className="hint" role="status">Everyone can see that you wrapped {wrapped} cUSDCMock. Deposit less to keep the program balance private.</p>}
         </> : finalizing ? <>
           <h2>{request === "Opening" ? "Finish opening" : "Finish your deposit"}</h2>
           <p>The escrow received your request. Finalize the result once the proof is ready. You can revoke access now.</p>
@@ -95,8 +95,6 @@ export function Funding() {
             name="deposit" error={terms?.deposit}/>
           {opening && <small>Researchers learn that every reward meets its public minimum and that this deposit covers
             one Critical reward. The amounts stay encrypted.</small>}
-          {wrapped && <button className="btn secondary" disabled={busy || value === wrapped}
-            onClick={() => setValue(wrapped)}>Use wrapped amount</button>}
           {!opening && value && !validAmount(value) && <p role="alert">Enter a positive amount with up to six decimal places.</p>}
           <button className="btn" disabled={blocked || !ready}
             onClick={() => setReview(true)}>{opening ? "Review opening" : "Review deposit"}</button>

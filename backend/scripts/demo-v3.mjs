@@ -51,7 +51,8 @@ const permissions = Object.fromEntries(amounts.map(field => {
   assert.deepEqual(readers, roles.filter(role => readers.includes(role)));
   return [field, readers];
 }));
-permissions.report = (await envelopeReaders(3)).report;
+const { report, note } = await envelopeReaders(3);
+Object.assign(permissions, { report, brief: note });
 
 const result = { trace, cases, permissions };
 if (process.argv.includes("--write")) writeFileSync(file, JSON.stringify(result, null, 2) + "\n");

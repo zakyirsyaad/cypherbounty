@@ -14,7 +14,7 @@ const steps = [
     label: "Opening", title: "The customer fixes every reward in advance",
     description: "The customer encrypts one reward for each severity and a first deposit. The contract opens the program only if each reward meets its public minimum and the deposit covers one Critical reward.",
     facts: [["First deposit", token(trace.deposit)], ["Critical reward", token(trace.second)], ["Proof of funds", "Confirmed"]],
-    note: "The rewards can’t change after this. Researchers see the minimums and the proof, never the amounts.",
+    note: "The rewards can’t change after this. Researchers see the minimums and the proof. They can read their own reward once it is locked.",
     action: "Review a High report",
   },
   {
@@ -33,7 +33,7 @@ const steps = [
   },
   {
     label: "Top-up", title: "The same reward is locked after a top-up",
-    description: "The customer adds " + token(topUp) + ". The researcher asks the contract to try again, and it locks the original amount. The customer can’t use the delay to pay less.",
+    description: "The customer adds " + token(topUp) + ". The researcher asks the contract to try again, and it locks the original amount. While a reward waits, the customer can’t lower it, but nothing forces them to add funds.",
     facts: [["Available after top-up", token(trace.afterTopUp)], ["Reward locked", token(trace.locked)], ["Reservation", label(trace.reservedStatus)]],
     note: "The researcher can now read the amount. The customer can’t withdraw a locked reward.",
     action: "Claim " + token(trace.locked),

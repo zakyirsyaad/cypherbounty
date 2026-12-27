@@ -12,9 +12,10 @@ type Role = keyof typeof roles;
 const readers = Object.keys(roles) as Role[];
 const fields = {
   rewards:"Reward per severity", severity:"Severity", budget:"Available balance", waiting:"Reward waiting for funds",
-  reward:"Locked reward", paid:"Payout", earnings:"Opt-in earnings", report:"Report and evidence",
+  reward:"Locked reward", paid:"Payout", earnings:"Opt-in earnings", report:"Report and evidence", brief:"Bug summary",
 };
 type Field = keyof typeof fields;
+const envelopes: Field[] = ["report", "brief"];
 const balances = [...new Set(cases.map(item => item.balance))];
 const reserved = 4;
 const token = (amount: number) => amount + " cUSDCMock";
@@ -22,7 +23,7 @@ const canRead = (field: Field, role: Role) => (permissions[field] as string[]).i
 
 /** Nobody can decrypt the severity. The triager knows it because they chose it, and the customer can match the amount. */
 function severityFor(role: Role, name: string) {
-  if (role === "triager") return name;
+  if (role === "triager") return "Chosen: " + name;
   return role === "owner" && "Inferred: " + name;
 }
 
@@ -31,7 +32,7 @@ function explain(role: Role, locked: boolean, reward: number) {
     "The public sees that a reward was locked, plus the wallet addresses and timing. The amount and the severity stay encrypted." :
     "The public can work out that this reward is above the balance. If the public minimums and wraps are close to it, they can narrow the severity down too.";
   if (role === "owner") return locked ?
-    "The customer set the reward table, so the amount tells them the severity. They can’t read the report." :
+    "The customer set the reward table, so the amount tells them the severity. They can’t read the report, only the summary the triager sends." :
     "The customer sees how much is missing. They can add funds, but they can’t change the " + token(reward) + ".";
   if (role === "triager") return "The triager chose the severity after reading the report. They can’t read the reward or the balance.";
   return locked ? "The researcher can read the reward once it is locked, and the customer can’t lower it." :
@@ -97,7 +98,7 @@ export function AccessChecks() {
     <table>
       <thead><tr><th scope="col">Private data</th>{readers.map(id=><th scope="col" key={id}>{roles[id]}</th>)}</tr></thead>
       <tbody>{(Object.keys(fields) as Field[]).map(field=>
-        <tr key={field}><th scope="row">{fields[field]}<small>{field==="report" ? "OpenPGP" : "FHEVM simulator"}</small></th>
+        <tr key={field}><th scope="row">{fields[field]}<small>{envelopes.includes(field) ? "OpenPGP" : "FHEVM simulator"}</small></th>
           {readers.map(id=>{
             const allowed = canRead(field,id);
             return <td key={id} className={allowed ? styles.allowed : undefined}>
@@ -108,6 +109,6 @@ export function AccessChecks() {
     </table>
     <p>Run <code>npm run demo:v3</code> from the repository to reproduce all twelve results and the access checks.
       The contract tests expect a specific permission error, so a service timeout can’t count as a denial.
-      Report tests check the recipient keys and try decryption.</p>
+      Report and summary tests check the recipient keys and try decryption.</p>
   </section>;
 }

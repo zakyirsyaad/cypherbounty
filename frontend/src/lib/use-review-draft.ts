@@ -2,10 +2,10 @@
 import { useEffect, useRef, useState } from "react";
 import type { PrivateKey } from "openpgp";
 import type { Session } from "@/components/wallet";
+import type { Contents } from "@shared/correspondence";
 import { draftLifetime } from "./report-draft";
 
 type Fields = { text: string; amount?: string; severity?: string; base: number };
-type Kind = "feedback" | "recommendation" | "disclosure";
 const pending = new Map<string, Promise<void>>();
 
 async function read(name: string, secret: PrivateKey): Promise<Fields | undefined> {
@@ -45,7 +45,7 @@ function persist(name: string, secret: PrivateKey, fields: Fields) {
   return operation;
 }
 
-export function useReviewDraft(session: Session, id: string, kind: Kind, secret: PrivateKey) {
+export function useReviewDraft(session: Session, id: string, kind: Contents["kind"], secret: PrivateKey) {
   const {project,account} = session;
   const name = ["cb-review-v1",project.address,account,id,kind,
     kind === "disclosure" ? "" : project.triagerEpoch ?? 1,secret.getFingerprint()].join(":");

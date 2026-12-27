@@ -124,6 +124,10 @@
     "report": [
       "triager",
       "researcher"
+    ],
+    "brief": [
+      "owner",
+      "triager"
     ]
   }
 }

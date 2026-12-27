@@ -36,7 +36,7 @@ async function readersOf(identities, ciphertext, expected, allowed, read) {
   return verified;
 }
 
-/** Seal one synthetic report and one message to the customer with disposable keys, then try every key on both. */
+/** Seal one synthetic report and the triager's note to the customer with disposable keys, then try every key on both. */
 export async function envelopeReaders(version) {
   const vault = account().address;
   const identities = Object.fromEntries(await Promise.all(roles.map(async role => [role, await createIdentity(vault)])));
@@ -52,13 +52,14 @@ export async function envelopeReaders(version) {
   const author = researcher.wallet.address;
   const report = { id, awardId, author, authorKey: researcher.record,
     ciphertext: await sealReport(id, awardId, author, fields, researcher.key, reviewer, project) };
-  const body = { kind: "recommendation", amount: "10", severity: "Low", text: "Synthetic review." };
-  const suggestion = { kind: body.kind, sender: project.triager, recipient: project.owner, senderKey: reviewer, version: 1,
+  const body = version === 3 ? { kind: "brief", text: "Synthetic summary." } :
+    { kind: "recommendation", amount: "10", severity: "Low", text: "Synthetic review." };
+  const note = { kind: body.kind, sender: project.triager, recipient: project.owner, senderKey: reviewer, version: 1,
     ciphertext: await sealMessage(id, vault, project.triager, project.owner, 1, body, triager.key, owner.record) };
   return {
     report: await readersOf(identities, report.ciphertext, fields, ["triager", "researcher"],
       key => openReport(report, key, project)),
-    recommendation: await readersOf(identities, suggestion.ciphertext, body, ["owner", "triager"],
-      key => openMessage(id, vault, suggestion, key)),
+    note: await readersOf(identities, note.ciphertext, body, ["owner", "triager"],
+      key => openMessage(id, vault, note, key)),
   };
 }

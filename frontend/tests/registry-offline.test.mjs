@@ -7,7 +7,7 @@ import { launch, link, button } from "./browser.mjs";
 import { accessible, layout, ready, screenshot } from "./checks.mjs";
 import { explorer } from "../../backend/shared/program.ts";
 
-test("a real unavailable registry leaves the three example programs readable", {timeout:60000}, async ()=>{
+test("a real unavailable registry leaves the four example programs readable", {timeout:60000}, async ()=>{
   const base = "http://127.0.0.1:3102";
   const server = spawn(process.execPath,["node_modules/next/dist/bin/next","start","frontend","-H","127.0.0.1","-p","3102"],
     {env:{...process.env,CIPHERBOUNTY_ORIGIN:base,CIPHERBOUNTY_DATABASE_URL:"postgresql://127.0.0.1:1/no_database",
@@ -41,7 +41,7 @@ test("a real unavailable registry leaves the three example programs readable", {
     await page.keyboard.press("Escape");
     await layout(page);
     await accessible(page);
-    for (const name of ["Sandbox","Lab","Relay"]) {
+    for (const name of ["Browser","Sandbox","Lab","Relay"]) {
       const row = page.getByRole("button",{name:new RegExp("CipherBounty "+name)});
       await row.click();
       assert.equal(await row.getAttribute("aria-expanded"),"true");
@@ -57,6 +57,8 @@ test("a real unavailable registry leaves the three example programs readable", {
       }
       await row.click();
     }
+    await page.getByRole("button",{name:/CipherBounty Browser/}).click();
+    await page.getByText("Minimum rewards · 0.25 Low, 0.5 Medium, 1 High, 3 Critical",{exact:true}).waitFor();
     await button(page,"Dark mode").click();
     await page.setViewportSize({width:320,height:820});
     const filter = page.getByRole("searchbox");

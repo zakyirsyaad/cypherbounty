@@ -5,19 +5,29 @@ import type { PrivateKey } from "openpgp";
 import { ArrowUpRight, RefreshCw } from "lucide-react";
 import { parseAmount } from "@chain/src/input";
 import { api, errorLabel, Notice, RequestError } from "@/lib/api";
-import { programApi, short, type Report, type Registry, type KeyRecord } from "@shared/program";
-import type { Contents, Context, Message } from "@shared/correspondence";
+import { automatic, programApi, short, summaryTiming, type Report, type Registry, type KeyRecord } from "@shared/program";
+import type { Contents, Context, Note, NoteKind } from "@shared/correspondence";
 import type { Content } from "@/lib/seal";
 import { assertWallet } from "@/lib/use-wallet";
+import { useProgram } from "@/lib/use-program";
 import { useReviewDraft } from "@/lib/use-review-draft";
 import { DisclosureEditor } from "./disclosure";
 import { CopyAddress, Dialog, Retry } from "./common";
+import { useAward } from "./transactions";
 import type { Session } from "./wallet";
 
 type Props = { session: Session; report: Report; secret: PrivateKey; onReviewReward?: (id: string, amount?: string) => void };
 type Send = (action: string, body: unknown) => Promise<void>;
 
-function ReadNote({ session,report,secret,item,onReviewReward }: Props & {item: Message}) {
+const noteText: Record<NoteKind, { title: string; open: string; label: string; send: string; reader: string; hint?: string }> = {
+  feedback: { title:"Researcher feedback", open:"Write feedback", label:"Feedback for researcher", send:"Send feedback", reader:"researcher" },
+  recommendation: { title:"Reward recommendation", open:"Recommend a reward", label:"Rationale for customer", send:"Send recommendation",
+    reader:"customer", hint:"Leave out technical details. The customer decides the actual amount." },
+  brief: { title:"Bug summary", open:"Write bug summary", label:"Bug summary for customer", send:"Send summary",
+    reader:"customer", hint:"Say what breaks, where, and what to fix. The customer can’t open the report." },
+};
+
+function ReadNote({ session,report,secret,item,onReviewReward }: Props & {item: Note}) {
   const [note,setNote] = useState<Contents>();
   const [error,setError] = useState("");
   const [busy,setBusy] = useState(false);
@@ -30,7 +40,7 @@ function ReadNote({ session,report,secret,item,onReviewReward }: Props & {item: 
     finally { setBusy(false); }
   }
   return <section className="stack-tight">
-    <div className="between"><h3>{item.kind === "feedback" ? "Researcher feedback" : "Reward recommendation"}</h3>
+    <div className="between"><h3>{noteText[item.kind].title}</h3>
       <button className="link" disabled={busy} onClick={() => note ? setNote(undefined) : read()}>
         {note ? "Hide note" : "Read note"}</button>
     </div>
@@ -43,17 +53,18 @@ function ReadNote({ session,report,secret,item,onReviewReward }: Props & {item: 
   </section>;
 }
 
-function Compose({ session,report,secret,kind,target,send }: Props & {
-  kind: "recommendation" | "feedback"; target: KeyRecord; send: Send;
+function Compose({ session,report,secret,kind,target,send,warning }: Props & {
+  kind: NoteKind; target: KeyRecord; send: Send; warning?: string;
 }) {
   const [editing,setEditing] = useState(false);
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
   const { account,project } = session;
   const recommendation = kind === "recommendation";
+  const copy = noteText[kind];
   const local = useReviewDraft(session,report.id,kind,secret);
   const fields = local.fields ?? {text:"",base:0};
-  const recipient = recommendation ? project.owner : report.author;
+  const recipient = kind === "feedback" ? report.author : project.owner;
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
@@ -61,7 +72,7 @@ function Compose({ session,report,secret,kind,target,send }: Props & {
     const text = String(form.get("note"));
     const amount = String(form.get("amount"));
     const severity = form.get("severity") as "Low" | "Medium" | "High" | "Critical";
-    const body: Contents = recommendation ? {kind:"recommendation",text,amount,severity} : {kind:"feedback",text};
+    const body: Contents = kind === "recommendation" ? {kind,text,amount,severity} : {kind,text};
     setBusy(true); setError("");
     try {
       if (recommendation) {
@@ -77,7 +88,7 @@ function Compose({ session,report,secret,kind,target,send }: Props & {
     finally { setBusy(false); }
   }
   if (!editing && !local.fields) return <button className="btn secondary" disabled={local.loading} onClick={()=>setEditing(true)}>
-    {recommendation ? "Recommend a reward" : "Write feedback"}</button>;
+    {copy.open}</button>;
   return <form className="stack" onSubmit={submit} autoComplete="off" data-review-editor>
     <fieldset className="stack" disabled={busy}>
       {recommendation && <div className="field-pair">
@@ -88,19 +99,36 @@ function Compose({ session,report,secret,kind,target,send }: Props & {
         <label>Suggested cUSDCMock<input name="amount" inputMode="decimal" maxLength={21} required placeholder="0.00"
           value={fields.amount ?? ""} onChange={e=>local.edit({...fields,amount:e.target.value})}/></label>
       </div>}
-      <label>{recommendation ? "Rationale for customer" : "Feedback for researcher"}
+      {warning && <p>{warning}</p>}
+      <label>{copy.label}
         <textarea name="note" rows={3} required minLength={3} maxLength={2000} value={fields.text}
           onChange={e=>local.edit({...fields,text:e.target.value})}/>
-        <small>Only you and the {recommendation ? "customer" : "researcher"} can read this note. You can send it once.
-          {recommendation && " Leave out technical details. The customer decides the actual amount."}</small></label>
+        <small>Only you and the {copy.reader} can read this note. You can send it once.{copy.hint && " " + copy.hint}</small></label>
       {local.message && <small role={local.warning ? "alert" : "status"}>{local.message}</small>}
       <div className="row">
-        <button className="btn" type="submit">{recommendation ? "Send recommendation" : "Send feedback"}</button>
+        <button className="btn" type="submit">{copy.send}</button>
         <button className="btn secondary" type="button" onClick={()=>{ if (local.discard()) setEditing(false); }}>Cancel</button>
       </div>
       {error && <p role="alert">{error}</p>}
     </fieldset>
   </form>;
+}
+
+/** V3 only. The severity comes first, so the customer learns about the bug after the contract picks the reward. */
+function BugSummary({ target,...props }: Props & { target?: KeyRecord; send: Send }) {
+  const { report,session } = props;
+  const award = useAward(report.awardId,report.author);
+  const program = useProgram();
+  // A failed background refresh keeps the last data, so an open editor stays on screen.
+  if (!award.data || !program.data) {
+    const failed = award.error ? award : program;
+    return failed.error ? <Retry retry={failed.refetch} text={errorLabel(failed.error)}/> : <p role="status">Checking the reward…</p>;
+  }
+  const timing = summaryTiming(award.data.state,program.data,session.project,report.consent?.deadline ?? 0);
+  if (timing === "wait") return <p>After you set the severity, you can send the customer a bug summary.</p>;
+  if (!target) return <p>The customer needs to create a key in Reviews before you can send a bug summary.</p>;
+  return <Compose {...props} kind="brief" target={target} warning={timing === "early" ?
+    "The reward isn’t locked yet. If you send this now, the customer learns about the bug first." : undefined}/>;
 }
 
 export function Handoff({session,report,secret,clear}: Props & {clear:Content}) {
@@ -175,7 +203,8 @@ export function ReviewDetails(props: Props & {inbox?: boolean; canRecommend?: bo
     catch (err) { setError(errorLabel(err)); }
     finally { setBusy(false); }
   }
-  const sent = (kind: string) => data.notes.some(n => n.kind === kind && n.version === (project.triagerEpoch ?? 1));
+  const v3 = automatic(project);
+  const sent = (kind: NoteKind) => data.notes.some(n => n.kind === kind && n.version === (project.triagerEpoch ?? 1));
   return <>
     <section className="stack-tight divided">
       <div className="between"><h3>Review history</h3>
@@ -203,6 +232,10 @@ export function ReviewDetails(props: Props & {inbox?: boolean; canRecommend?: bo
     {inbox && props.canRecommend && current.state === "Accepted" && !sent("recommendation") &&
       (data.partner ? <Compose {...props} kind="recommendation" target={data.partner} send={send}/> :
         <p>The customer needs to create a key in Reviews before you can recommend a reward.</p>)}
+    {inbox && v3 && current.state === "Accepted" && !sent("brief") &&
+      <BugSummary {...props} target={data.partner} send={send}/>}
+    {sponsor && v3 && current.state === "Accepted" && !data.notes.length &&
+      <p>The triager hasn’t sent a bug summary yet.</p>}
     {sponsor && current.state === "Accepted" && <section className="stack divided">
       <h3>Record a fix</h3>
       <label>Public GitHub pull request (optional)<input value={url} type="url" maxLength={256} autoComplete="off"

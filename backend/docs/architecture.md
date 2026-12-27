@@ -104,13 +104,14 @@ sequenceDiagram
 | Laporan dan lampiran | Researcher dan triager penerima | API mengetahui wallet, waktu, ukuran, ID acak dan status. Nama file ada dalam ciphertext. |
 | Feedback | Triager pengirim dan researcher | Satu pesan per penugasan. |
 | Rekomendasi (V1, V2) | Triager pengirim dan sponsor | Severity, nominal saran, dan alasan terenkripsi. Saran tidak otomatis memindahkan dana. |
+| Ringkasan bug (V3) | Triager pengirim dan sponsor | Satu pesan per penugasan, hanya untuk laporan `Accepted`. Antarmuka menunggu tingkat keparahan dikirim lebih dulu, kecuali persetujuan researcher kedaluwarsa atau jendela review berakhir. Server dan kontrak tidak memaksakan urutan ini. |
 | Tabel reward (V3) | Sponsor | Minimum per tingkat dan batas atas bersifat publik. |
 | Tingkat keparahan final (V3) | Triager yang mengirim | Tidak ada izin dekripsi untuk pihak lain. Sponsor bisa menyimpulkannya dari nominal, kecuali dua tingkat memakai reward yang sama. |
 | Bukti GitHub | Pihak pada laporan | URL PR publik, SHA dan waktu merge disimpan sebagai metadata. Verifikasi merge tidak memastikan perbaikan benar. |
 | Draf disclosure | Researcher dan sponsor | API menyimpan ciphertext, nomor versi, digest dengan salt acak di dalam pesan, dan persetujuan wallet. |
 | Ringkasan terbit | Pengunjung program | Endpoint publik hanya mengirim teks dan waktu. Teks asli yang disetujui dikirim saat aksi terbit. |
-| Saldo tersedia | Sponsor | Mint, approve, wrap dan unwrap token biasa memperlihatkan jumlah. Selisih antara jumlah yang dibungkus dan sisa yang di-unwrap membuka total reward. Bukti dana V3 memberi tahu bahwa saldo cukup untuk satu reward Critical. Artinya, total reward yang sudah dikunci paling banyak sebesar deposit dikurangi satu reward Critical. Jika jumlah wrap publik menunjukkan deposit di bawah dua kali minimum Critical, bukti yang lolos setelah satu reward dikunci memastikan temuannya bukan Critical. Deposit minimal dua kali minimum itu menghindari kepastian ini. |
-| Nominal yang dicadangkan | Sponsor dan penerima setelah reservasi berhasil | Batas per reward dan hasil reservasi bersifat publik. Reservasi yang gagal memberi tahu publik bahwa nominalnya melebihi saldo. Di V3, dua hasil berbeda pada saldo yang sama membuka urutan tingkat keparahannya. |
+| Saldo tersedia | Sponsor | Mint, approve, wrap dan unwrap token biasa memperlihatkan jumlah. Selisih antara jumlah yang dibungkus dan sisa yang di-unwrap membuka total reward. Bukti dana V3 memberi tahu bahwa saldo cukup untuk satu reward Critical. Artinya, total reward yang sudah dikunci paling banyak sebesar deposit dikurangi satu reward Critical. Jika jumlah wrap publik menunjukkan deposit di bawah dua kali minimum Critical, bukti yang lolos setelah satu reward dikunci memastikan temuannya bukan Critical. Deposit minimal dua kali minimum itu menghindari kepastian ini. Deposit yang sama persis dengan jumlah wrap membuka saldo. |
+| Nominal yang dicadangkan | Sponsor dan penerima setelah reservasi berhasil | Batas per reward dan hasil reservasi bersifat publik. Reservasi yang gagal memberi tahu publik bahwa nominalnya melebihi saldo. Di V3, dua hasil berbeda pada saldo yang sama membuka urutan tingkat keparahannya. Reward yang terkunci setelah top-up berada di antara saldo lama dan saldo baru. |
 | Nominal yang ditransfer | Sponsor dan penerima | Kode hasil, aksi, alamat dan waktu bersifat publik. |
 | Total privat per escrow | Researcher yang memilih untuk ikut | Transaksi opt-in bersifat publik. |
 
@@ -120,7 +121,7 @@ Aplikasi memeriksa binding pesan terhadap escrow, laporan, pengirim, penerima da
 
 - Keputusan triager V3 langsung mengunci uang. Triager curang bisa menghabiskan deposit. Pembatasnya adalah besar deposit, batas per reward dan penggantian triager.
 - Sponsor bisa menunjuk wallet keduanya sendiri sebagai triager di V2 dan V3. Kontrak tidak bisa mendeteksinya. Researcher perlu menilai siapa triager program itu.
-- Sponsor yang membiarkan reward `NeedsFunds` sampai `refundAfter` tetap bisa menarik sisa dana. Reward itu tidak bisa dibatalkan, jadi bukti dana program tidak berlaku lagi selama belum didanai.
+- Sponsor yang membiarkan reward `NeedsFunds` sampai `refundAfter` tetap bisa menarik sisa dana. Reward itu tidak bisa dibatalkan, jadi bukti dana program tidak berlaku lagi selama belum didanai. Setelah triager diganti, hanya sponsor atau triager baru yang bisa mencoba mengunci reward lama yang menunggu dana.
 - Token yang dikirim langsung ke escrow tidak masuk pembukuan dan tidak bisa ditarik.
 
 ## Riwayat terkonfirmasi

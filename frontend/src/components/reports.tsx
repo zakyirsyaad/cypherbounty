@@ -323,12 +323,12 @@ export function SponsorReviews({session, onReviewReward, onLock}: {
   const [active,setActive] = useState<string>();
   return <>
     <div className="stack-tight"><h2>Accepted reports</h2>
-      <p>{v3 ? "Record" : "Read recommendations, record"} fixes and approve redacted summaries. Technical reports stay with researchers and triagers.</p>
+      <p>Read {v3 ? "the triager’s bug summaries" : "recommendations"}, record fixes and approve public summaries. Technical reports stay with researchers and triagers.</p>
     </div>
     <KeyGate session={session} onLock={onLock}>{secret => reports.error ?
       <Retry retry={reports.refetch} text={errorLabel(reports.error)}/> :
       !reports.data ? <p>Loading accepted reports…</p> : !reports.data.length ?
-        <Empty title="Ready for review">Accepted reports will appear here.{!v3 && " Your key can receive private recommendations."}</Empty> :
+        <Empty title="Ready for review">Accepted reports will appear here.{v3 ? " The triager can then send you a bug summary." : " Your key can receive private recommendations."}</Empty> :
         <ul className="items reports">{reports.data.map(report =>
           <li key={report.id}>
             <button className="item" aria-expanded={active === report.id}
