@@ -18,6 +18,7 @@ frontend/public/fhe-worker.js
 
 frontend/next-env.d.ts
 /v2-test-*/
+/v3-test-*/
 
 # Local secrets, exports and inspection artifacts must stay out of public commits.
 *.asc

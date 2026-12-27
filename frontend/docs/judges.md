@@ -4,13 +4,30 @@ Can a public contract refuse an unaffordable payout while the available balance 
 
 The escrow receives a Zama encrypted input and runs three checks. The requested amount must be positive, no higher than the public reward ceiling and no greater than the encrypted available balance. `FHE.select` chooses the request or encrypted zero. The contract subtracts that selection and requests a signed outcome. It never publishes the inputs to the comparison. See [reserve and claim](../../backend/contracts/src/ProgramEscrowV2.sol#L225-L265) and [finalization](../../backend/contracts/src/ProgramEscrowV2.sol#L287-L317).
 
+## What V3 adds
+
+New programs use [V3](../../backend/contracts/src/ProgramEscrowV3.sol), where the contract computes the reward instead of checking one. The customer encrypts a reward for each severity when the program opens. The triager encrypts a severity. The contract selects the matching reward with `FHE.select` and locks it in the same transaction, so authorizing a reward and reserving it are one step. If the balance covers the reward, that step needs nothing from the customer. See [authorization](../../backend/contracts/src/ProgramEscrowV3.sol#L294-L318) and [the lock](../../backend/contracts/src/ProgramEscrowV3.sol#L471-L478).
+
+| | V2 | V3 |
+| --- | --- | --- |
+| Who sets the reward | The customer, per report | The contract, from the encrypted table and severity |
+| Can the customer hold back an accepted reward | Yes | Only by leaving the balance too low |
+| What researchers know before reporting | The maximum | The minimum per severity, and whether the latest proof shows that the balance covers one Critical reward |
+| Balance too low | The customer enters a new amount | The amount stays fixed and waits for funds |
+| Transactions per award | 5, with 2 from the customer | 4, with none from the customer if the balance covers the reward |
+| Awards in progress | One operation per program | One per award, finalized in any order |
+
+V3 runs in local tests only. It is not deployed on BSC Testnet, and Zama's testnet coprocessor has not executed it. `npm run test:web:v3` drives three browser sessions through one program, and [41 contract tests](../../backend/contracts/test/ProgramEscrowV3.t.sol) cover exact limits, out-of-order results and conservation of funds. The walkthrough below uses V2 because its transactions are public.
+
+A triager's decision moves money directly in V3. A dishonest triager can spend the deposit, up to the ceiling per report. The customer limits this through the deposit size and by replacing the triager. The contract can't tell whether the customer also controls the triager wallet, so researchers still have to judge who reviews their reports.
+
 ## A short walkthrough
 
 Follow the [local setup](../../README.md#run-the-guided-demo). No login, test funds or report keys are needed. If you are reading on GitHub without the app, the links in the [evidence table](../../README.md#review-without-a-wallet) open the relevant transactions.
 
 1. On the [overview](http://127.0.0.1:3097/#privacy), switch from **Public** to **Customer**, **Triager**, then **Researcher**. Compare the same Relay V2 payout after the researcher opted in and before the customer received a refund. The preview uses synthetic values disclosed by the demo participants. It does not log in as any wallet.
 2. In the [guided demo](http://127.0.0.1:3097/demo), start with a deposit of 100 and an earlier payment of 40. Choose **Review the next report**. The triager authorizes the recipient. The customer decides the amount.
-3. Choose **Check 70 cUSDCMock**. The public ceiling is 100. The hidden balance is 60, so the reservation goes to `NeedsRevision` and still leaves 60. A claim at this point fails. An outside observer sees a decline without the reason or either private amount.
+3. Choose **Check 70 cUSDCMock**. The public ceiling is 100. The hidden balance is 60, so the reservation goes to `NeedsRevision` and still leaves 60. A claim at this point fails. An outside observer sees a decline and neither private amount. The contract gives no reason, but a customer has little cause to exceed the public ceiling, so an observer can infer that the request was above the balance.
 4. Choose **Reserve 1 cUSDCMock** and **Claim 1 cUSDCMock**. It is the same award. The available budget becomes 59 on reservation and stays 59 on payout. The contract checks the actual transfer before reporting `Paid`.
 5. Open [testnet receipts](http://127.0.0.1:3097/demo#receipts) and select **Verify receipts**. Seven links cover two public deployments. Each hash opens BscScan. Check the escrow's `Finalized` event. A transaction can succeed at the EVM level and record an unsuccessful business outcome.
 

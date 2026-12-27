@@ -5,7 +5,7 @@ import { z } from "zod";
 import { zeroHash, verifyMessage, verifyTypedData, type Address, type Hex } from "viem";
 import { awardConsentTypedData } from "@chain/src/input";
 import { chain } from "@shared/network";
-import { approvalStatement, escrowAt, keyStatement, reviewOpen, sandbox, type Project } from "@shared/program";
+import { approvalStatement, escrowAt, keyStatement, reviewOpen, rotates, sandbox, type Project } from "@shared/program";
 import { snapshot } from "./chain";
 import { db } from "./db";
 import { authorizedCase } from "./lifecycle";
@@ -120,7 +120,7 @@ export async function submit(wallet: Address, data: unknown, project = sandbox, 
      INSERT INTO report_events(report_id,revision,state,actor,kind)
      SELECT id,revision,state,author,'state' FROM created`,
     [id, vault, wallet, triager, sealed, signed.awardId, signed.nonce, signed.deadline, signed.signature,
-      project.triagerEpoch ?? 1, project.version !== 2]);
+      project.triagerEpoch ?? 1, !rotates(project)]);
   if (!result.rowCount) {
     if ((await sameSubmission()).rowCount) return json({ id });
     throw new Problem(409, "Report or consent already submitted. Check My reports.");
@@ -184,7 +184,7 @@ export async function updateReport(wallet: Address, reportId: string, action: st
        RETURNING id,revision,state,triager)
        INSERT INTO report_events(report_id,revision,state,actor,kind) SELECT id,revision,state,triager,'state' FROM changed`,
       [state, vault, id, wallet, state === "In review" ? "Submitted" : "In review", project.triagerEpoch ?? 1,
-        revision ?? null, project.version !== 2]);
+        revision ?? null, !rotates(project)]);
     if (!result.rowCount) throw new Problem(409, "Review has changed. Refresh the inbox.");
     return json({ id, state });
   }

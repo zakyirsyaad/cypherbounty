@@ -12,7 +12,7 @@ flowchart LR
   API -->|Status dan receipt| RPC[RPC BSC Testnet 97]
   RPC -->|Log terkonfirmasi| I[Indexer]
   I -->|Event dan checkpoint| DB
-  B -->|Transaksi bertanda tangan| V[ProgramEscrow V1 atau V2]
+  B -->|Transaksi bertanda tangan| V[ProgramEscrow V1, V2 atau V3]
   B -->|Input dan izin dekripsi| Z[Zama SDK dan relayer]
   V -->|Operasi FHE dan ACL| F[FHEVM]
   V -->|Transfer rahasia| C[cUSDCMock]
@@ -21,7 +21,38 @@ flowchart LR
   API -->|Opsional, repo dan nomor PR| G[GitHub REST]
 ```
 
-## Dari laporan sampai pembayaran
+## Pembayaran di V3
+
+Program baru memakai V3. Customer menetapkan tabel reward terenkripsi sekali, saat program dibuka. Triager mengirim tingkat keparahan terenkripsi. Kontrak memilih dan mengunci reward tanpa transaksi customer.
+
+```mermaid
+sequenceDiagram
+  participant S as Customer
+  participant T as Triager
+  participant R as Researcher
+  participant E as Escrow V3
+  participant Z as Zama
+  S->>E: open (empat reward dan deposit, terenkripsi)
+  S->>Z: Minta bukti hasil
+  S->>E: finalize opening
+  Note over E: Publik tahu tiap reward memenuhi minimum<br/>dan deposit cukup untuk satu Critical
+  T->>E: authorizeAward (tingkat keparahan terenkripsi)
+  Note over E: Pilih reward dari tabel, kunci penuh atau nol
+  T->>Z: Minta bukti hasil
+  T->>E: finalize reservation
+  alt Saldo kurang
+    Note over E: NeedsFunds
+    S->>E: fund lalu finalize deposit
+    S->>E: reserve lalu finalize reservation
+  end
+  R->>E: claim (boleh dikirim siapa pun)
+  R->>Z: Minta bukti hasil
+  R->>E: finalize claim
+```
+
+Yang memakai satu slot program: opening, deposit, bukti dana dan refund. Tiap reward punya operasinya sendiri, jadi penguncian dan klaim tidak saling menunggu. Saldo dan cadangan dihitung pada transaksi permintaan, sehingga finalisasi aman dalam urutan apa pun.
+
+## Dari laporan sampai pembayaran di V2
 
 ```mermaid
 sequenceDiagram
@@ -60,11 +91,11 @@ sequenceDiagram
 ## Keputusan dan dana
 
 - Status laporan mengikuti `Submitted → In review → Accepted → Remediated → Closed`. Triager dapat memilih `Rejected` atau `Duplicate` dari `In review`. Sponsor mencatat perbaikan dan researcher mengonfirmasi penutupan. Transisi menyimpan revisi serta riwayat dalam satu pernyataan SQL. Saat data lama diimpor, riwayat dimulai dari status yang diketahui.
-- Hak atas dana mengikuti `statusOf` di escrow. Keputusan Accepted belum menjamin reservasi. Perubahan status perbaikan, disclosure, dan reputasi tidak menyentuh hak klaim. Satu operasi dana aktif per escrow. Pemanggil boleh melanjutkan finalisasi menggunakan bukti KMS untuk handle dan nomor operasi yang sama.
+- Hak atas dana mengikuti `statusOf` di escrow. Keputusan Accepted belum menjamin reservasi. Perubahan status perbaikan, disclosure, dan reputasi tidak menyentuh hak klaim. Di V1 dan V2 hanya satu operasi dana aktif per escrow. Pemanggil boleh melanjutkan finalisasi menggunakan bukti KMS untuk handle dan nomor operasi yang sama.
 - Saldo yang bergerak ditentukan oleh hasil transfer token. Hasil nol tidak mengurangi hak tagih. Pada V2, pembayaran parsial dihitung kumulatif. Klaim berikutnya hanya meminta selisih. Saldo tersedia tidak mencakup cadangan. Setelah `refundAfter`, reservasi baru berhenti dan cadangan lama masih bisa diklaim.
 - V1 tetap dapat direproduksi untuk Sandbox dan Lab. V2 menyimpan triager awal pada komitmen kebijakan. Sponsor menominasikan pengganti dan pengganti menerima peran. Aplikasi mengecek identitas kontrak serta penugasan di blok terbaru dan blok yang sudah memiliki tiga konfirmasi. Jika berbeda, akses privat ditunda. Setiap pergantian menambah nomor penugasan dan membatalkan persetujuan kunci sebelumnya.
 - Penulis memilih pembagian ulang per laporan. Browser membuka salinan milik penulis, memeriksa kunci baru dan menandatangani envelope baru. Triager lama tidak bisa mengambil laporan melalui API. File yang sudah diunduh dan hasil dekripsi sebelumnya tetap dapat berada di perangkat lama.
-- Reputasi V2 adalah total privat per program dari pembayaran yang dipilih penerima. Kontrak hanya menerima status Paid satu kali per referensi, mengakumulasi unit dasar dalam `euint128` dan memberi izin dekripsi pengguna kepada penerima. Keikutsertaan dan identitas wallet terlihat di chain. Tidak ada papan peringkat.
+- Reputasi V2 dan V3 adalah total privat per program dari pembayaran yang dipilih penerima. Kontrak hanya menerima status Paid satu kali per referensi, mengakumulasi unit dasar dalam `euint128` dan memberi izin dekripsi pengguna kepada penerima. Keikutsertaan dan identitas wallet terlihat di chain. Tidak ada papan peringkat.
 
 ## Pemisahan data
 
@@ -72,16 +103,25 @@ sequenceDiagram
 | --- | --- | --- |
 | Laporan dan lampiran | Researcher dan triager penerima | API mengetahui wallet, waktu, ukuran, ID acak dan status. Nama file ada dalam ciphertext. |
 | Feedback | Triager pengirim dan researcher | Satu pesan per penugasan. |
-| Rekomendasi | Triager pengirim dan sponsor | Severity, nominal saran, dan alasan terenkripsi. Saran tidak otomatis memindahkan dana. |
+| Rekomendasi (V1, V2) | Triager pengirim dan sponsor | Severity, nominal saran, dan alasan terenkripsi. Saran tidak otomatis memindahkan dana. |
+| Tabel reward (V3) | Sponsor | Minimum per tingkat dan batas atas bersifat publik. |
+| Tingkat keparahan final (V3) | Triager yang mengirim | Tidak ada izin dekripsi untuk pihak lain. Sponsor bisa menyimpulkannya dari nominal, kecuali dua tingkat memakai reward yang sama. |
 | Bukti GitHub | Pihak pada laporan | URL PR publik, SHA dan waktu merge disimpan sebagai metadata. Verifikasi merge tidak memastikan perbaikan benar. |
 | Draf disclosure | Researcher dan sponsor | API menyimpan ciphertext, nomor versi, digest dengan salt acak di dalam pesan, dan persetujuan wallet. |
 | Ringkasan terbit | Pengunjung program | Endpoint publik hanya mengirim teks dan waktu. Teks asli yang disetujui dikirim saat aksi terbit. |
-| Saldo tersedia | Sponsor | Mint, approve dan wrap token biasa memperlihatkan jumlah. |
-| Nominal yang dicadangkan | Sponsor dan penerima setelah reservasi berhasil | Batas per reward dan hasil reservasi bersifat publik. |
+| Saldo tersedia | Sponsor | Mint, approve, wrap dan unwrap token biasa memperlihatkan jumlah. Selisih antara jumlah yang dibungkus dan sisa yang di-unwrap membuka total reward. Bukti dana V3 memberi tahu bahwa saldo cukup untuk satu reward Critical. |
+| Nominal yang dicadangkan | Sponsor dan penerima setelah reservasi berhasil | Batas per reward dan hasil reservasi bersifat publik. Reservasi yang gagal memberi tahu publik bahwa nominalnya melebihi saldo. Di V3, dua hasil berbeda pada saldo yang sama membuka urutan tingkat keparahannya. |
 | Nominal yang ditransfer | Sponsor dan penerima | Kode hasil, aksi, alamat dan waktu bersifat publik. |
 | Total privat per escrow | Researcher yang memilih untuk ikut | Transaksi opt-in bersifat publik. |
 
 Aplikasi memeriksa binding pesan terhadap escrow, laporan, pengirim, penerima dan versi sebelum menampilkan isi. Setiap pihak menandatangani digest revisi yang sama untuk publikasi. Revisi menghapus persetujuan terdahulu. Saat publikasi, server mengunci baris, memeriksa kedua tanda tangan dan membandingkan digest dengan teks yang dikirim. Persetujuan dapat ditarik sebelum terbit.
+
+## Batas kepercayaan
+
+- Keputusan triager V3 langsung mengunci uang. Triager curang bisa menghabiskan deposit. Pembatasnya adalah besar deposit, batas per reward dan penggantian triager.
+- Sponsor bisa menunjuk wallet keduanya sendiri sebagai triager di V2 dan V3. Kontrak tidak bisa mendeteksinya. Researcher perlu menilai siapa triager program itu.
+- Sponsor yang membiarkan reward `NeedsFunds` sampai `refundAfter` tetap bisa menarik sisa dana.
+- Token yang dikirim langsung ke escrow tidak masuk pembukuan dan tidak bisa ditarik.
 
 ## Riwayat terkonfirmasi
 

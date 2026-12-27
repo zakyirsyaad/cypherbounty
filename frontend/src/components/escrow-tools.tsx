@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { encodeFunctionData, getAddress, isAddress, zeroAddress, type Address, type Hex } from "viem";
 import { parseAmount } from "@chain/src/input";
 import { chain } from "@shared/network";
-import { display, escrowAt, short, token } from "@shared/program";
+import { display, escrowAt, fundsBusy, programBusy, short, token } from "@shared/program";
 import { wrappingCall, wrappingState } from "@/lib/wrapping";
 import { CopyAddress, Dialog, Retry } from "./common";
 import { CopyPublic } from "./copy-public";
@@ -39,14 +39,14 @@ export function PrepareTokens({ onWrapped }: { onWrapped: (amount: string) => vo
       <h3>Get cUSDCMock</h3>
       <p>Already have wrapped tokens? Go to step 2. Otherwise, mint, approve and wrap test tokens here.</p>
     </div></div>
-    <button className="link setup-toggle" aria-expanded={open} disabled={busy || !!program.pending}
+    <button className="link setup-toggle" aria-expanded={open} disabled={busy || fundsBusy(program,project)}
       onClick={() => setOpen(!open)}>
       {open ? "Hide test token setup" : "Prepare test tokens"}</button>
     {open && <div className="stack">
       <p>Mint, approval and wrap amounts are public on BSC Testnet. You receive one cUSDCMock per USDCMock.</p>
       {query.error ? <Retry retry={query.refetch} text="Could not verify the mock token or its wrapper."/> :
         !query.data ? <p role="status">Checking USDCMock…</p> :
-        <fieldset className="stack" disabled={busy || !!program.pending || query.isFetching}>
+        <fieldset className="stack" disabled={busy || fundsBusy(program,project) || query.isFetching}>
           <dl className="facts settings">
             <div><dt>USDCMock balance</dt><dd>{display(query.data.balance)}</dd></div>
             <div><dt>Wrapper allowance</dt><dd>{display(query.data.allowance)}</dd></div>
@@ -78,7 +78,7 @@ export function Rotation({ nominee }: { nominee?: boolean }) {
   const [candidate,setCandidate] = useState("");
   const [confirm,setConfirm] = useState<Address>();
   const escrow = escrowAt(project.address);
-  const disabled = busy || !!program.pending;
+  const disabled = busy || programBusy(program,project);
   const address = isAddress(candidate.trim()) ? getAddress(candidate.trim()) : undefined;
   const valid = address && ![zeroAddress,project.owner,project.triager,project.address,token].includes(address);
   if (nominee) return <section className="panel stack">
@@ -87,7 +87,7 @@ export function Rotation({ nominee }: { nominee?: boolean }) {
     <CopyAddress value={session.account} full/>
     <button className="btn" disabled={disabled} onClick={() => run("Checking invitation…",async () => ({
       to: project.address, data: encodeFunctionData({abi:escrow.abi,functionName:"acceptTriage"}),
-    }))}>Accept triager role</button>
+    }), "independent")}>Accept triager role</button>
   </section>;
   return <section className="panel stack">
     <div><h3>Change triager</h3>
@@ -114,7 +114,7 @@ export function Rotation({ nominee }: { nominee?: boolean }) {
         setConfirm(undefined);
         if (await run("Checking assignment…",async () => ({to:project.address,data:encodeFunctionData({
           abi:escrow.abi,functionName:"nominateTriager",args:[confirm],
-        })}))) setCandidate("");
+        })}),"independent")) setCandidate("");
       }}>{confirm === zeroAddress ? "Confirm cancellation" : "Nominate triager"}</button>
     </Dialog>}
   </section>;
@@ -132,15 +132,15 @@ export function Reputation({ id }: { id: Hex }) {
   if (recorded.data === undefined) return <p>Checking reputation…</p>;
   if (recorded.data) return <p>Included in your private earnings for this program.</p>;
   return <>
-    <button className="btn secondary" disabled={busy || !!program.pending} onClick={()=>setShow(true)}>Add to private reputation</button>
+    <button className="btn secondary" disabled={busy || programBusy(program,session.project)} onClick={()=>setShow(true)}>Add to private reputation</button>
     {show && <Dialog title="Count this payout?" close={()=>setShow(false)}>
       <p>Reward <code>{short(id)}</code> will count once toward your encrypted earnings for this program.
         Your wallet and participation are public. Only your wallet can reveal the total.</p>
       <p>This choice is permanent. It has no effect on your payment.</p>
-      <button className="btn" disabled={busy || !!program.pending} onClick={()=>{
+      <button className="btn" disabled={busy || programBusy(program,session.project)} onClick={()=>{
         setShow(false);
         void run("Checking the paid reward…",async()=>({to:escrow.address,
-          data:encodeFunctionData({abi:escrow.abi,functionName:"recordReputation",args:[id]})}));
+          data:encodeFunctionData({abi:escrow.abi,functionName:"recordReputation",args:[id]})}),"independent");
       }}>Include payout</button>
     </Dialog>}
   </>;

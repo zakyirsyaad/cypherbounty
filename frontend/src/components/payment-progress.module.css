@@ -5,6 +5,9 @@
   padding: 0;
   gap: 6px;
 }
+.steps[data-steps="4"] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
 .steps li {
   display: flex;
   align-items: baseline;
@@ -41,7 +44,8 @@
   align-self: flex-start;
 }
 @media (max-width: 670px) {
-  .steps {
+  .steps,
+  .steps[data-steps] {
     grid-template-columns: 1fr;
     gap: 0;
   }

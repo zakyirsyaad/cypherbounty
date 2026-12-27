@@ -1,16 +1,26 @@
 import { isAddressEqual, keccak256, parseEventLogs, type Address, type Hex, type Log } from "viem";
 import { createReceiptReader } from "@chain/src/history";
 import { chain } from "@shared/network";
-import { display, escrowAt, operations, phases, sandbox, token,
+import { automatic, display, escrowAt, escrowV3At, operations, phases, sandbox, token,
   type Activity, type Program, type Project } from "@shared/program";
 import manifest from "@chain/deployments/bsc-testnet.json";
 import web from "@chain/deployments/bsc-web.json";
 import { db } from "./db";
 
+async function rewardTerms(project: Project, blockNumber: bigint, rpc: typeof chain) {
+  const escrow = escrowV3At(project.address);
+  const [minimums, fundsProven] = await rpc.multicall({
+    blockNumber, allowFailure: false,
+    contracts: [{ ...escrow, functionName: "minimums" }, { ...escrow, functionName: "fundsProven" }],
+  });
+  if (minimums.map(display).join() !== project.minimums?.join()) throw new Error("Unexpected program");
+  return { fundsProven };
+}
+
 export async function snapshot(project = sandbox, rpc = chain): Promise<Program> {
   const escrow = escrowAt(project.address);
   const block = await rpc.getBlock({ blockTag: "latest" });
-  const [chainId, code, values] = await Promise.all([
+  const [chainId, code, values, terms] = await Promise.all([
     rpc.getChainId(), rpc.getCode({ address: escrow.address, blockNumber: block.number }),
     rpc.multicall({
       blockNumber: block.number, allowFailure: false,
@@ -23,6 +33,7 @@ export async function snapshot(project = sandbox, rpc = chain): Promise<Program>
         { ...escrow, functionName: "policyHash" },
       ],
     }),
+    automatic(project) ? rewardTerms(project, block.number, rpc) : undefined,
   ]);
   const [sponsor, assigned, asset, phase, limit, window, refund, pending, op, award, policy] = values;
   if (chainId !== 97 || !code || keccak256(code) !== project.runtimeHash || !isAddressEqual(sponsor, project.owner) ||
@@ -33,7 +44,7 @@ export async function snapshot(project = sandbox, rpc = chain): Promise<Program>
   }
   return {
     block: block.number.toString(), timestamp: Number(block.timestamp), phase: phases[phase], cap: display(limit),
-    settlement: window, refundAfter: Number(refund), keyApproved: project.keyApproved,
+    settlement: window, refundAfter: Number(refund), keyApproved: project.keyApproved, ...terms,
     pending: pending ? { id: pending.toString(), operation: operations[op], award } : null,
   };
 }

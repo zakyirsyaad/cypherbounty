@@ -1,10 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { randomBytes } from "node:crypto";
-import { spawn } from "node:child_process";
-import { once } from "node:events";
-import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { setTimeout as delay } from "node:timers/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { privateKeyToAccount } from "viem/accounts";
 import { getAddress, getContractAddress, hexToString, keccak256, toHex } from "viem";
 import { policyHash } from "../../backend/shared/policy.ts";
@@ -13,26 +10,11 @@ import { testProgram, isolatedDatabase } from "./isolated.mjs";
 import { launch, button, connect, injectWallet, signIn, link } from "./browser.mjs";
 import { screenshot } from "./checks.mjs";
 import { awardChain } from "./v2-chain.mjs";
+import { origin, runApp, stopApp, waitForProgram } from "./isolated-app.mjs";
 
-const origin = "http://127.0.0.1:3099";
 const title = "Synthetic label update";
 const summary = "The test interface now reflects a confirmed payment.";
 const recommendation = "Test the requested reservation against the confidential balance.";
-
-// Scope aliases to a disposable copy. Production code never checks for test flags.
-async function runApp(dir,rpc) {
-  for (const part of ["src","public"]) await cp("frontend/"+part,dir+"/"+part,{recursive:true});
-  const tsconfig = JSON.parse(await readFile("frontend/tsconfig.json","utf8"));
-  for (const name of ["@zama-fhe/sdk","@zama-fhe/sdk/web","@zama-fhe/sdk/viem","@chain/src/history"]) {
-    tsconfig.compilerOptions.paths[name] = ["../frontend/tests/v2-transport.mjs"];
-  }
-  await writeFile(dir+"/tsconfig.json",JSON.stringify(tsconfig));
-  await cp("frontend/next.config.mjs",dir+"/next.config.mjs");
-  return spawn(process.execPath,["node_modules/next/dist/bin/next","dev",dir,"--webpack","-H","127.0.0.1","-p","3099"],{
-    env:{...process.env,NEXT_PUBLIC_CB_TEST_RPC:rpc,CIPHERBOUNTY_ORIGIN:origin,NEXT_TELEMETRY_DISABLED:"1"},
-    stdio:["ignore","ignore","inherit"],
-  });
-}
 
 test("one V2 browser award passes through private review, revision, claim, opt-in and joint disclosure",
   {timeout:180_000},async t=>{
@@ -56,14 +38,8 @@ test("one V2 browser award passes through private review, revision, claim, opt-i
   const attempts = [];
   const errors = network.errors;
   try {
-    app = await runApp(dir,network.url);
-    for (let i=0;i<100;i++) {
-      assert.equal(app.exitCode,null,"Isolated Next app exited");
-      const catalog = await fetch(origin+"/api/programs").then(r=>r.json()).catch(()=>[]);
-      if (catalog.some(p=>p.address===project.address)) break;
-      if (i===99) throw Error("Missing isolated program");
-      await delay(150);
-    }
+    app = await runApp(dir,network.url,"v2-transport.mjs");
+    await waitForProgram(app,project.address);
     assert.equal((await fetch(api)).status,200,"Test app did not reach the local RPC");
     // Compile both routes before the dev server has any unlocked workspaces to reload.
     for (const route of ["/dashboard",path+"/triage"]) {
@@ -406,11 +382,7 @@ test("one V2 browser award passes through private review, revision, claim, opt-i
     throw error;
   } finally {
     await browser?.close();
-    if (app && app.exitCode===null && app.signalCode===null) {
-      const closed = once(app,"exit");
-      app.kill("SIGTERM");
-      await closed;
-    }
+    await stopApp(app);
     network.close();
     await rm(dir,{recursive:true,force:true});
   }

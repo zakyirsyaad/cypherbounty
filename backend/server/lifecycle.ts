@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Address } from "viem";
-import { accepted, type Project, type Review } from "@shared/program";
+import { accepted, rotates, type Project, type Review } from "@shared/program";
 import { db } from "./db";
 import { json, Problem, rateLimit, requireRole, type LoginRole } from "./request";
 import { registered, sealedFor } from "./keys";
@@ -73,14 +73,14 @@ export async function addNote(wallet: Address, project: Project, id: string, dat
      SELECT id,$2,$3,$4,review_epoch,$5 FROM reports WHERE id=$1 AND vault=$6 AND revision=$7 AND triager=$3
        AND review_epoch=$8 AND ($9 OR EXISTS(SELECT 1 FROM programs WHERE vault=$6 AND active_triager=$3 AND triager_epoch=$8))
      ON CONFLICT DO NOTHING`,
-    [id,input.kind,wallet,recipient,ciphertext,project.address,row.revision,project.triagerEpoch ?? 1,project.version !== 2]);
+    [id,input.kind,wallet,recipient,ciphertext,project.address,row.revision,project.triagerEpoch ?? 1,!rotates(project)]);
   if (!result.rowCount) throw new Problem(409, "A note already exists or the review changed.");
   return json({ id },201);
 }
 
 export async function handoff(wallet: Address, project: Project, id: string, data: unknown) {
   const row = await authorizedCase(wallet, project, id);
-  if (row.author !== wallet || project.version !== 2 || wallet === project.triager) {
+  if (row.author !== wallet || !rotates(project) || wallet === project.triager) {
     throw new Problem(403, "Only the researcher can share a report with a replacement triager.");
   }
   const input = z.strictObject({ revision, ciphertext: z.string().max(maxEnvelope) }).parse(data);

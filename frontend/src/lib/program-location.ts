@@ -13,13 +13,16 @@ function subscribe(update: () => void) {
 // Keep search edits synchronous. Replacing the URL avoids adding one history
 // entry per keystroke and lets Back return directly to the filtered catalog.
 export function useProgramLocation() {
-  const search = useSyncExternalStore(subscribe, () => window.location.search, () => "");
+  return parseProgramView(useSyncExternalStore(subscribe, () => window.location.search, () => ""));
+}
+
+export function parseProgramView(search: string) {
   const params = new URLSearchParams(search);
   const version = params.get("version");
   const page = Number(params.get("page"));
   return {
     query: (params.get("q") ?? "").slice(0,120),
-    version: version === "1" || version === "2" ? version : "",
+    version: version && ["1", "2", "3"].includes(version) ? version : "",
     sort: params.get("sort") === "reward" ? "reward" : "registry",
     open: params.get("status") === "open",
     mine: params.get("mine") === "1",

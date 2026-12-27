@@ -3,10 +3,10 @@ import Link from "next/link";
 import { useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { accepted, programPath, reviewOpen, short, type DashboardGroup, type Program, type Award,
+import { accepted, programPath, reviewOpen, rotates, short, type DashboardGroup, type Program, type Award,
   type DashboardReport, type Project, type Review } from "@shared/program";
 import { useCatalog, useProgram } from "@/lib/use-program";
-import { useAwardSummary } from "@/lib/award-summary";
+import { rewardAction, useAwardSummary } from "@/lib/award-summary";
 import { api, errorLabel } from "@/lib/api";
 import { AuthGate, type Session } from "./wallet";
 import { Empty, Retry } from "./common";
@@ -26,15 +26,6 @@ function nextStep(report:DashboardReport, program?:Program, state?:Award["state"
   if (reviewOpen(program) && !["Rejected","Duplicate"].includes(report.state) &&
     (!accepted(report.state) || state === "Awaiting authorization") && report.consentDeadline <= program.timestamp)
     return "Renew consent";
-}
-
-function rewardAction(report:DashboardReport, project:Project, program?:Program, state?:Award["state"]) {
-  if (!accepted(report.state)) return;
-  if (!program || !state) return "Check reward";
-  if (state === "Paying" && program.pending?.award === report.awardId) return "Finalize claim";
-  if (!program.pending && (state === "Reserved" || (state === "Reconcile" && project.version === 2))) return "Claim reward";
-  if (["Eligible","Awaiting authorization","Needs revision"].includes(state) && !reviewOpen(program)) return "Window ended";
-  return state;
 }
 
 function ProgramReports({group,session,view,status}:{
@@ -177,12 +168,12 @@ function Portfolio({session}:{session:Session}) {
     if (!groups.length) return <Empty title="No reports yet" action={browse}>
       Reports and rewards for this wallet will appear here after submission.</Empty>;
     if (view === "Private reputation") {
-      const current = projects.filter(project=>project.version === 2);
+      const current = projects.filter(rotates);
       return current.length ? <>
         <p>Each program counts only the paid rewards you choose to include. Your participation is public. Open a program to reveal your private earnings.</p>
         <ProgramLinks projects={current} action="View private earnings" href={p=>programPath(p,"rewards")+"#reputation"}/>
-      </> : <Empty title="No V2 programs yet" action={browse}>
-        Private reputation is available for reports in V2 programs.</Empty>;
+      </> : <Empty title="No programs with private earnings yet" action={browse}>
+        Private earnings are available for reports in V2 and V3 programs.</Empty>;
     }
     return <ReportViews groups={groups} session={session} view={view} showAll={showAll}
       status={status} setStatus={setStatus}/>;

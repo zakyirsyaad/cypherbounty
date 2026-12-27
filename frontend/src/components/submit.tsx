@@ -20,8 +20,8 @@ import { programApi, programPath, sandbox, short, type KeyRecord, type Report } 
 
 type Receipt = { id: string; warning?: string };
 
-function Form({ session, secret, reviewer, paused, beforeLock, blocked, onReceipt }: {
-  session: Session; secret: PrivateKey; reviewer: KeyRecord | null; paused: boolean; blocked?: string;
+function Form({ session, secret, reviewer, paused, proven, beforeLock, blocked, onReceipt }: {
+  session: Session; secret: PrivateKey; reviewer: KeyRecord | null; paused: boolean; proven?: boolean; blocked?: string;
   beforeLock: RefObject<(() => Promise<boolean>) | null>;
   onReceipt: (result: Receipt) => void;
 }) {
@@ -163,7 +163,7 @@ function Form({ session, secret, reviewer, paused, beforeLock, blocked, onReceip
       }}>Remove evidence</button>}
       {!readOnly && <><label className="check"><input type="checkbox" required/>This report contains synthetic data only</label>
       {draft.rotated && <label className="check"><input type="checkbox" required/>The triager changed. I agree to send this report to {short(project.triager)}.</label>}
-      <RewardTerms project={project}/>
+      <RewardTerms project={project} proven={proven}/>
       <div className="end-actions"><Link href={programPath(project)} className="btn secondary">Cancel</Link>
         <button className="btn" type="submit" disabled={paused}>{busy || (attempt ? "Retry submission" : "Encrypt & submit")}</button></div></>}
     </fieldset>
@@ -210,7 +210,7 @@ function Submission() {
       {(key,reviewer) => <Form session={session} secret={key} reviewer={reviewer}
         blocked={blocked?.message ?? (manages ? "This wallet now manages the program." :
           project.address !== sandbox.address && !reviewer?.approval ? "The customer must approve the triager’s key." : undefined)}
-        paused={!!program.error} beforeLock={beforeLock} onReceipt={setReceipt}/>}
+        paused={!!program.error} proven={program.data?.fundsProven} beforeLock={beforeLock} onReceipt={setReceipt}/>}
     </KeyGate>}</AuthGate>;
   const { title } = project;
   return <div className="narrow inner-page">

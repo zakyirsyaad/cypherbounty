@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { programApi, short } from "@shared/program";
+import { programApi, rotates, short } from "@shared/program";
 import { forLogin, logins, rolePath, roleNames, workDestination, workItems, type Login } from "@/lib/roles";
 import { api } from "@/lib/api";
 import { useCatalog } from "@/lib/use-program";
@@ -32,7 +32,7 @@ export function WorkLinks({ close }: { close?: () => void }) {
   async function checkAssignments() {
     setChecking(true);
     try {
-      const changing = catalog.data?.filter(p=>p.version === 2) ?? [];
+      const changing = catalog.data?.filter(rotates) ?? [];
       let failed = false;
       for (let start = 0; start < changing.length; start += 4) {
         const batch = changing.slice(start,start+4);

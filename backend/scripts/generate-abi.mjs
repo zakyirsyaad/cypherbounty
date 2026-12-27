@@ -10,7 +10,7 @@ function generate(name, source) {
     writeFileSync(destination, source);
   }
 }
-for (const suffix of ["", "V2"]) {
+for (const suffix of ["", "V2", "V3"]) {
   const name = "ProgramEscrow" + suffix;
   const artifact = new URL("../contracts/out/" + name + ".sol/" + name + ".json", import.meta.url);
   const { abi, bytecode } = JSON.parse(readFileSync(artifact, "utf8"));

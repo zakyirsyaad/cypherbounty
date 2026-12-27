@@ -5,7 +5,7 @@ import { z } from "zod";
 import { Notice } from "./api";
 import { evidence } from "./evidence";
 import { contents, type Contents, type Message } from "@shared/correspondence";
-import { verifyStoredKeyApproval, keyStatement, sandbox, type KeyRecord, type Report } from "@shared/program";
+import { verifyStoredKeyApproval, keyStatement, rotates, sandbox, type KeyRecord, type Report } from "@shared/program";
 
 const fields = z.strictObject({
   title: z.string().trim().min(3).max(140),
@@ -90,7 +90,7 @@ export async function sealReport(id: string, awardId: string, account: Address, 
     throw new Notice("The customer must approve the registered triager key.");
   }
   const text = JSON.stringify({ id, awardId, account, vault: project.address, fields: parsed.data,
-    epoch: project.triagerEpoch, reviewer: project.version === 2 ? project.triager : undefined });
+    epoch: project.triagerEpoch, reviewer: rotates(project) ? project.triager : undefined });
   return encrypt({
     message: await createMessage({ text }), encryptionKeys: [key.toPublic(), reviewKey],
     signingKeys: key, format: "armored",
@@ -108,7 +108,7 @@ export async function openReport(report: Report, key: PrivateKey, project = sand
     const clear = JSON.parse(result.data);
     if (clear.id !== report.id || clear.account !== report.author ||
         clear.awardId !== report.awardId || clear.vault !== project.address ||
-        !project.scope.includes(clear.fields.scope) || (project.version === 2 && !report.needsHandoff &&
+        !project.scope.includes(clear.fields.scope) || (rotates(project) && !report.needsHandoff &&
         (clear.epoch !== project.triagerEpoch || clear.reviewer !== project.triager))) throw Error();
     return fields.parse(clear.fields);
   } catch {

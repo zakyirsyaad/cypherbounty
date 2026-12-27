@@ -57,6 +57,31 @@ Konfigurasi [aset uji Zama](https://www.zama.org/post/zama-developer-program-mai
 
 Skenario fork memulai dengan 100 token. Deposit 101 gagal, deposit 100 berhasil, lalu pembayaran 40 menyisakan 60. Reservasi kedua sebesar 70 ditolak. Sponsor merevisi award yang sama menjadi 1. Setelah klaim, penerima mendapatkan total 41 dan sponsor menarik kembali 59. Simulator memakai jumlah aset dasar publik sebagai batas atas suplai wrapper sebelum fork lewat `forkUnknown`. Tes ini tidak mengungkap suplai rahasia atau saldo historis pengguna.
 
+## Perbedaan V3
+
+[ProgramEscrowV3](../contracts/src/ProgramEscrowV3.sol) memakai getter, posisi enum, tanda tangan event dan domain persetujuan yang sama dengan V2. Konstruktornya menambah empat minimum publik: Low, Medium, High dan Critical. Kontrak menerima chain 97, 56 dan 31337, tetapi aplikasi hanya memakai 97. V3 belum di-deploy di jaringan publik.
+
+| Fungsi | Pemanggil dan waktu | Hasil |
+| --- | --- | --- |
+| `open(table, deposit, proof)` | Sponsor, fase Draft | Menyimpan tabel reward dan deposit. Sukses hanya jika semua minimum terpenuhi, urutan tidak menurun, Critical tidak melebihi batas, dan saldo cukup untuk satu Critical. |
+| `fund(input, proof)` | Sponsor, setelah dibuka sampai refund selesai | Menambah saldo. |
+| `proveFunds()` | Sponsor, masa review | Menerbitkan satu bit: saldo cukup untuk satu Critical atau tidak. |
+| `authorizeAward(..., severity, proof)` | Triager, masa review | Memilih reward dari dua bit terendah severity dan mengunci penuh atau nol. |
+| `reserve(awardId)` | Sponsor, triager aktif, atau penerima selama triager yang menerima laporan masih bertugas | Mencoba lagi reward berstatus `NeedsFunds`. |
+| `claim(awardId)` | Siapa pun | Mengirim reward ke penerima. |
+| `finalize(id, result, proof)` | Siapa pun | Mencatat hasil. Beberapa operasi bisa difinalisasi dalam urutan apa pun. |
+
+`operationOf(awardId)` memberi operasi yang tertunda untuk satu reward. `operations(id)` mengembalikan 0 setelah operasi selesai atau diganti. `fundsProven()` bernilai true hanya jika tidak ada percobaan penguncian atau refund setelah bukti terakhir dan `unfundedAwards()` nol. [Klien V3](../packages/chain/src/escrowV3.ts) menyediakan `prepareOpening`, `prepareAward`, `prepareFunding`, `prepareFinalization` dan `decryptAmounts`.
+
+Biaya FHE pada simulator lokal, diukur oleh `test_HomomorphicCostStaysWithinProtocolLimits`. Batas yang dipakai tes adalah 20.000.000 HCU per transaksi dan 5.000.000 HCU berurutan. Angka di jaringan publik belum diukur.
+
+| Fungsi | HCU per transaksi | HCU berurutan |
+| --- | --- | --- |
+| `open` | 2.695.160 | 962.064 |
+| `authorizeAward` | 727.064 | 1.154.032 |
+| `proveFunds` | 149.032 | 1.303.064 |
+| `claim` | 1.041.160 | 1.195.032 |
+
 ## Menghubungkan klien
 
 [Klien](../packages/chain/src/escrow.ts) menyiapkan calldata untuk aplikasi. Buat satu instance per wallet dan escrow dengan dua klien viem di chain 97. Di browser gunakan relayer bawaan. Di Node berikan `relayer: node()` dari `@zama-fhe/sdk/node` seperti pada [tes integrasi](../scripts/check-zama.ts). Contoh ini mengasumsikan wallet sponsor sudah tersambung dan sponsor telah menunjuk escrow sebagai operator pada cUSDCMock.

@@ -11,8 +11,8 @@ let browser;
 before(async () => { browser = await launch(); });
 after(async () => { await browser?.close(); });
 
-const policy = { version:2, title:"Sample program", description:"A test project for wallet screens.", scope:["Wallet list","Receipt"],
-  rules:"Use a simulated balance and a test wallet.", cap:"3.75", settlement:86400, triager:sandbox.triager };
+const policy = { version:3, title:"Sample program", description:"A test project for wallet screens.", scope:["Wallet list","Receipt"],
+  rules:"Use a simulated balance and a test wallet.", cap:"3.75", minimums:["0.25","0.5","1","2"], settlement:86400, triager:sandbox.triager };
 const hash = "0x" + "56".repeat(32);
 const account = privateKeyToAccount(generatePrivateKey()).address;
 const address = getContractAddress({from:account,nonce:9n});
@@ -255,7 +255,7 @@ test("connecting with a wallet draft keeps guest edits independent across reload
   const title = page.locator("input[name=title]");
   await title.fill("Guest project");
   await page.evaluate(([key,value])=>sessionStorage.setItem(key,JSON.stringify(value)),
-    ["cb-policy:97:"+account,{...policy,title:"Wallet project",scope:"Form",settlement:"1"}]);
+    ["cb-policy:97:"+account,{...policy,version:2,minimums:undefined,title:"Wallet project",scope:"Form",settlement:"1"}]);
   await button(page.locator("main"),"Choose role").click();
   await chooseRole(page,"Customer");
   await button(page,"Browser wallet").click();
@@ -342,8 +342,9 @@ test("invalid drafts stop before signing, deployment recovery works after a fail
   await review.click();
   assert.ok(await page.locator("#program-form :invalid").count());
   await page.locator("[name=description]:focus").waitFor();
-  assert.equal(await page.locator('#program-form [aria-invalid="true"]').count(),5);
+  assert.equal(await page.locator('#program-form [aria-invalid="true"]').count(),9);
   await fill("description",policy.description);
+  for (const [i,level] of ["low","medium","high","critical"].entries()) await fill(level,policy.minimums[i]);
   await fill("scope","Wallet list\nWallet list");
   await fill("rules",policy.rules);
   await fill("triager",account);
@@ -365,6 +366,11 @@ test("invalid drafts stop before signing, deployment recovery works after a fail
   await review.click();
   await page.getByText(/positive reward limit/).waitFor();
   await amount.fill(policy.cap);
+  await fill("medium","0.1");
+  await review.click();
+  await page.locator("[name=medium]:focus").waitFor();
+  assert.equal(await page.locator('#program-form [aria-invalid="true"]').count(),1);
+  await fill("medium",policy.minimums[1]);
   const testMode = page.getByRole("checkbox",{name:/five-minute window/});
   await testMode.check();
   await review.click();
@@ -376,6 +382,7 @@ test("invalid drafts stop before signing, deployment recovery works after a fail
   await button(page,"Edit details").click();
   await review.click();
   await button(page,"Deploy program").waitFor();
+  await page.locator(".policy-review").getByText("0.25 cUSDCMock",{exact:true}).waitFor();
   assert.equal(calls.length,0);
   await layout(page); await accessible(page);
   await screenshot(page,"review-test");

@@ -1,20 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createHash, randomBytes } from "node:crypto";
+import { isIPv4, isIPv6 } from "node:net";
 import { z } from "zod";
 import { getAddress, isAddress, type Address } from "viem";
 import { db } from "./db";
 
 import { Problem } from "./problem";
 export { Problem };
-export async function rateLimit(wallet: Address, action: "nonce" | "submit" | "deploy" | "receipt" | "proof" | "handoff" | "note" | "disclosure") {
-  const limit = action === "submit" ? 5 : 12;
+type Limited = "nonce" | "submit" | "deploy" | "receipt" | "proof" | "handoff" | "note" | "disclosure";
+const limits: Partial<Record<Limited, number>> = { submit: 5, nonce: 30 };
+
+/** `subject` is a signed-in wallet, or the caller's network before sign-in. */
+export async function rateLimit(subject: string, action: Limited) {
   const result = await db.query(
     `INSERT INTO request_windows AS w(wallet,action,started_at,attempts) VALUES($1,$2,now(),1)
      ON CONFLICT (wallet,action) DO UPDATE SET
        started_at=CASE WHEN w.started_at<=now()-interval '1 minute' THEN now() ELSE w.started_at END,
        attempts=CASE WHEN w.started_at<=now()-interval '1 minute' THEN 1 ELSE w.attempts+1 END
      WHERE w.started_at<=now()-interval '1 minute' OR w.attempts<$3`,
-    [wallet, action, limit]);
+    [subject, action, limits[action] ?? 12]);
   if (!result.rowCount) throw new Problem(429, "Too many attempts. Wait a minute and try again.");
 }
 export const bytes = () => randomBytes(32).toString("hex");
@@ -24,15 +28,58 @@ export const walletAddress = z.string().refine(isAddress).transform(v => getAddr
 export function json(data: unknown, status = 200) {
   return NextResponse.json(data, { status, headers: { "cache-control": "private, no-store", vary: "Cookie" } });
 }
-export function fail(error: unknown) {
+
+// Keep only values that cannot carry user text, such as "ECONNREFUSED" or a PostgreSQL code.
+const label = (value: unknown) => typeof value === "string" && /^[A-Za-z0-9_]{1,40}$/.test(value) ? value : undefined;
+
+function logFailure(error: unknown, req: NextRequest) {
+  const reference = randomBytes(4).toString("hex");
+  const { name, code } = (error ?? {}) as { name?: unknown; code?: unknown };
+  const route = req.nextUrl.pathname.replace(/0x[0-9a-f]+/gi, ":vault").replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, ":id")
+    .replace(/[^\w/:.-]/g, "").slice(0, 120);
+  // Error messages can hold RPC parameters or a database address, so they stay out of the log.
+  console.error(JSON.stringify({ reference, method: req.method, route, name: label(name), code: label(code) }));
+  return reference;
+}
+
+export function fail(error: unknown, req: NextRequest) {
   if (error instanceof Problem) return json({ error: error.message }, error.status);
   if (error instanceof z.ZodError || error instanceof SyntaxError) return json({ error: "Invalid request." }, 400);
-  if (process.env.NODE_ENV === "development" && error instanceof Error) {
-    // Never log request bodies, signatures, cookies, or RPC parameters.
-    const frame = error.stack?.split("\n").find(line => /^\s+at .+backend\/server\//.test(line));
-    console.warn("Sandbox service failure", error.name, frame?.trim().slice(0,160));
+  const reference = logFailure(error, req);
+  const response = json({ error: "Service unavailable. Check the network and report database, then retry. " +
+    "Reference " + reference + "." }, 503);
+  response.headers.set("x-cb-reference", reference);
+  return response;
+}
+
+// One IPv6 customer usually controls a whole /64, so count that range as one network.
+function network(ip: string) {
+  const mapped = /^::ffff:([\d.]+)$/i.exec(ip)?.[1] ?? ip;
+  if (isIPv4(mapped)) return mapped;
+  if (!isIPv6(ip)) return null;
+  const [head, tail] = ip.split("%")[0].split("::");
+  const groups = (part = "") => part ? part.split(":") : [];
+  const known = [...groups(head), ...groups(tail)];
+  const zeros = Array<string>(tail === undefined ? 0 : 8 - known.length).fill("0");
+  return [...groups(head), ...zeros, ...groups(tail)].slice(0, 4).map(part => parseInt(part, 16).toString(16)).join(":");
+}
+
+const loopback = (host: string) => ["localhost", "127.0.0.1"].includes(host);
+
+/** Identify the caller's network before sign-in, when the wallet address in the request is still unproven. */
+export function clientNetwork(req: NextRequest, origin: string) {
+  const header = process.env.CIPHERBOUNTY_CLIENT_IP_HEADER;
+  if (!header) {
+    // Only this computer can reach a loopback server, so there is no other caller to limit.
+    const local = loopback(new URL(origin).hostname);
+    if (local && loopback(process.env.CIPHERBOUNTY_BIND ?? "127.0.0.1")) return null;
+    throw new Error(local ? "Set CIPHERBOUNTY_ORIGIN before listening outside this computer" :
+      "Set CIPHERBOUNTY_CLIENT_IP_HEADER to the client address header of the hosting proxy");
   }
-  return json({ error: "Service unavailable. Check the network and report database, then retry." }, 503);
+  // Earlier entries in a forwarded list come from the caller and can be made up.
+  const client = network(req.headers.get(header)?.split(",").at(-1)?.trim() ?? "");
+  if (!client) throw new Error("CIPHERBOUNTY_CLIENT_IP_HEADER does not contain an address");
+  return digest(client);
 }
 
 export function originFor(req: NextRequest) {

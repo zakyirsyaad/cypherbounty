@@ -4,7 +4,7 @@ import { Decryption, ZamaSDK } from "@zama-fhe/sdk";
 import { node } from "@zama-fhe/sdk/node";
 import {
   createPublicClient, createWalletClient, custom, hashTypedData, maxUint64, maxUint256,
-  toHex, zeroAddress, zeroHash, type Address,
+  toHex, zeroAddress, zeroHash, type Address, type Hex,
 } from "viem";
 import { bsc, bscTestnet } from "viem/chains";
 import { awardConsentTypedData, createCipherBountyClient, parseAmount } from "./client.ts";
@@ -104,6 +104,25 @@ test("public decryption accepts only one consistent result code and a proof", as
   await assert.rejects(client.decryptResult(zeroHash), /bytes32/);
 });
 
+test("a public token amount keeps its proof and must match its encoding", async (t) => {
+  const { client } = fixture(t);
+  let value: bigint | boolean = 0n;
+  let encoded = 0n;
+  t.mock.method(Decryption.prototype, "decryptPublicValues", async () => ({
+    clearValues: { [amountHandle]: value }, abiEncodedClearValues: toHex(encoded, { size: 32 }), decryptionProof: "0xabcd",
+  }));
+  for (const amount of [0n, 5n, maxUint64]) {
+    value = encoded = amount;
+    assert.deepEqual(await client.decryptPublicAmount(amountHandle), { amount, decryptionProof: "0xabcd" });
+  }
+  encoded = 6n;
+  await assert.rejects(client.decryptPublicAmount(amountHandle), /Invalid public amount/);
+  value = encoded = maxUint64 + 1n;
+  await assert.rejects(client.decryptPublicAmount(amountHandle), /Invalid public amount/);
+  value = true; encoded = 1n;
+  await assert.rejects(client.decryptPublicAmount(amountHandle), /Invalid public amount/);
+});
+
 test("private reads use the escrow permit and never fall back to public disclosure", async (t) => {
   const { client, state } = fixture(t);
   const disclose = t.mock.method(Decryption.prototype, "decryptPublicValues", () => assert.fail());
@@ -118,6 +137,16 @@ test("private reads use the escrow permit and never fall back to public disclosu
   });
   await assert.rejects(client.decryptAmount(amountHandle), /Reconnect/);
   assert.equal(disclose.mock.callCount(), 0);
+});
+
+test("several amounts are read with one request and keep their order", async (t) => {
+  const { client } = fixture(t);
+  const handles = [amountHandle, zeroHash.slice(0, -1) + "7"] as [Hex, Hex];
+  const decrypt = t.mock.method(Decryption.prototype, "decryptValues", async () => ({ [handles[1]]: 7n, [handles[0]]: 5n }));
+  assert.deepEqual(await client.decryptAmounts(handles), [5n, 7n]);
+  assert.equal(decrypt.mock.callCount(), 1);
+  decrypt.mock.mockImplementationOnce(async () => ({ [handles[0]]: 5n }));
+  await assert.rejects(client.decryptAmounts(handles), /Invalid decrypted amount/);
 });
 
 test("reputation permits 128-bit totals without widening token amounts", async (t) => {

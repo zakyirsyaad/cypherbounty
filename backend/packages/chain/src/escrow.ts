@@ -3,7 +3,7 @@ import { bscTestnet } from "viem/chains";
 import { programEscrowAbi as abi } from "./abi.ts";
 import { createCipherBountyClient, type CipherBountyClientOptions } from "./client.ts";
 
-const operations = ["None", "Fund", "Reserve", "Claim", "Refund"] as const;
+export const operationNames = ["None", "Fund", "Reserve", "Claim", "Refund", "Open", "Coverage"] as const;
 
 /** Builds calldata only. The caller chooses when to simulate, sign and send it. */
 export function createEscrow(options: CipherBountyClientOptions) {
@@ -24,7 +24,7 @@ export function createEscrow(options: CipherBountyClientOptions) {
       publicClient.readContract({ ...snapshot, functionName: "pendingAward" }),
       publicClient.readContract({ ...snapshot, functionName: "resultHandle" }),
     ]);
-    const operation = operations[index];
+    const operation = operationNames[index];
     if (!operation || operation === "None" || handle === zeroHash) {
       throw new Error("Invalid pending operation");
     }

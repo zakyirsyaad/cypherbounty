@@ -52,6 +52,7 @@ jobs:
         run: |
           npm run test:web:disclosure
           npm run test:web:v2
+          npm run test:web:v3
           npm run test:web:offline
       - name: Exercise the local API and browser with synthetic wallets
         run: |

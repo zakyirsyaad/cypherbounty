@@ -10,6 +10,8 @@ import { toast } from "sonner";
 import { api, errorLabel, Notice } from "@/lib/api";
 import { checkChallenge, progress, signInError, type SignInStep } from "@/lib/sign-in";
 import { assertWallet, useWallet } from "@/lib/use-wallet";
+import { forgetCredentials } from "@/lib/credentials";
+import { readSession, type Authenticated } from "@/lib/session";
 import { short, type Project } from "@shared/program";
 import { useProject } from "@/lib/use-program";
 import { loginForPath, logins, rememberLogin, routeSection, type Login, type LoginChoice } from "@/lib/roles";
@@ -32,12 +34,6 @@ export function useIdentity() {
   return useContext(WalletContext)!;
 }
 export type Session = { wallet: WalletClient; account: Address; project: Project; login: Login };
-type Authenticated = { wallet: Address; role: Login };
-
-async function readSession(account: Address, signal?: AbortSignal) {
-  const current = await api<Authenticated | { wallet: null }>("auth/session",account,undefined,signal);
-  return current.wallet === account && Object.hasOwn(logins,current.role) ? current.role : null;
-}
 
 export async function requireSessionRole(account: Address, login: Login) {
   if (await readSession(account) !== login) {
@@ -105,7 +101,9 @@ export function WalletScope({ children }: { children: ReactNode }) {
   });
   useEffect(() => {
     const expire = (event: Event) => {
-      if ((event as CustomEvent).detail === account) cache.setQueryData(["session", account], null);
+      if ((event as CustomEvent).detail !== account) return;
+      forgetCredentials();
+      cache.setQueryData(["session", account], null);
     };
     window.addEventListener("cb-expired", expire);
     return () => window.removeEventListener("cb-expired", expire);
@@ -164,6 +162,7 @@ export function WalletScope({ children }: { children: ReactNode }) {
     try { await api("auth/logout", account, {}); }
     catch { toast.warning("Server sign-out failed. The session expires within one hour."); }
     cache.clear();
+    forgetCredentials();
     rememberLogin();
     choose();
     disconnect.mutate();

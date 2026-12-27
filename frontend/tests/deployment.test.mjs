@@ -1,11 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { getContractAddress, keccak256, zeroAddress, zeroHash } from "viem";
+import { decodeAbiParameters, getContractAddress, keccak256, parseAbiParameters, zeroAddress, zeroHash } from "viem";
 import { policyHash, policySchema } from "../../backend/shared/policy.ts";
 import { deploymentData } from "../../backend/shared/deployment.ts";
-import { sandbox, token, programApi, programPath } from "../../backend/shared/program.ts";
+import { creationBytecode as v3Bytecode } from "../../backend/packages/chain/src/bytecodeV3.ts";
+import { approvalStatement, automatic, rotates, sandbox, token, programApi, programPath } from "../../backend/shared/program.ts";
 import { verifyDeployment } from "../../backend/server/programs.ts";
-import { createActivityReader } from "../../backend/server/chain.ts";
+import { createActivityReader, snapshot } from "../../backend/server/chain.ts";
 import relay from "../../backend/packages/chain/deployments/bsc-release.json" with {type:"json"};
 
 const { owner, triager } = sandbox;
@@ -119,4 +120,68 @@ test("V2 deployment binds the original policy while a confirmed new triager cont
   }
   await assert.rejects(verify(liveRole,liveRole,current.with(1,triager)),/Unexpected program/);
   await assert.rejects(verifyDeployment(owner,p,hash,source()),{status:422});
+});
+
+test("adding V3 leaves every V1 and V2 commitment, deployment and approval unchanged",()=>{
+  // Recorded before V3 existed. A changed value would make stored programs unreadable.
+  for (const [version,commitment,creation] of [
+    [undefined,"0x11e2c6413ccc241457f04f6f41d4bb81235dba7cdb6dff81fb0835b91b6706f5",
+      "0x1a980723b516e539c2c87c68d24c67cebadc2da1c904d54a75ed5d2c222e6986"],
+    [2,"0xc6f0f9bb8fcfaa6e3e791a93b4533e358a0088271650a230420125249e67a94d",
+      "0x0bb0beaf4157be9ddb98e185e82c55e819447d50c213bd74c86d77de69fe2422"],
+  ]) {
+    const p = version ? {...policy,version} : policy;
+    assert.equal(policyHash(owner,p),commitment);
+    assert.equal(keccak256(deploymentData(owner,p)),creation);
+  }
+  const fingerprint = "ab".repeat(20);
+  const statement = approvalStatement(sandbox,fingerprint);
+  assert.equal(statement.includes("epoch"),false);
+  for (const version of [2,3]) {
+    assert.equal(approvalStatement({...sandbox,version,triagerEpoch:3},fingerprint),statement+"\nTriager epoch 3");
+  }
+  assert.deepEqual([undefined,2,3].map(version=>[rotates({version}),automatic({version})]),
+    [[false,false],[true,false],[true,true]]);
+});
+
+const v3 = {...policy,version:3,cap:"40",minimums:["1","5","10","20"]};
+
+test("V3 commits to one public minimum per severity",()=>{
+  const schema = policySchema(owner);
+  assert.deepEqual(schema.parse({...v3,minimums:["1.0","5"," 10 ","20.000"]}),v3);
+  assert.equal(schema.safeParse({...v3,settlement:300}).success,true);
+  for (const minimums of [undefined,[],["1","5","10"],["1","5","10","20","30"],["0","5","10","20"],
+    ["6","5","10","20"],["1","5","10","41"],["1","5","10","x"]]) {
+    assert.equal(schema.safeParse({...v3,minimums}).success,false);
+  }
+  for (const version of [undefined,2]) assert.equal(schema.safeParse({...v3,version}).success,false);
+  const committed = policyHash(owner,v3);
+  assert.notEqual(committed,policyHash(owner,{...v3,minimums:["1","5","10","21"]}));
+  const data = deploymentData(owner,v3);
+  assert.ok(data.startsWith(v3Bytecode));
+  assert.deepEqual(decodeAbiParameters(
+    parseAbiParameters("address,address,uint64,uint48,bytes32,uint64[4]"),"0x"+data.slice(v3Bytecode.length)),
+    [token,triager,40_000_000n,86400,committed,[1_000_000n,5_000_000n,10_000_000n,20_000_000n]]);
+});
+
+test("a V3 deployment must hold the published minimums and reports its funds proof",async()=>{
+  const roles = [triager,triager,1n,zeroAddress];
+  const base = [owner,triager,token,1,40_000_000n,86400,0n,0n,0,zeroHash,policyHash(owner,v3)];
+  const create = {...tx,input:deploymentData(owner,v3)};
+  const rpc = (extra,main=base) => ({...source().rpc,multicall:async({contracts})=>({
+    initialTriager:roles, owner:main, minimums:extra,
+  })[contracts[0].functionName]});
+  const minimums = [1_000_000n,5_000_000n,10_000_000n,20_000_000n];
+  const verify = (extra,main) => verifyDeployment(owner,v3,hash,source({transaction:async()=>create,rpc:rpc(extra,main)}));
+  const project = await verify([minimums,true]);
+  assert.deepEqual(project.minimums,v3.minimums);
+  assert.equal(project.triagerEpoch,1);
+  await assert.rejects(verify([minimums.with(3,1n),true]),/Unexpected program/);
+  assert.equal((await snapshot(project,rpc([minimums,true]))).fundsProven,true);
+  assert.equal((await snapshot(project,rpc([minimums,false]))).fundsProven,false);
+  // The program slot can hold the two operations that only V3 has.
+  for (const [index,label] of [[5,"Opening"],[6,"Funds proof"]]) {
+    const state = await snapshot(project,rpc([minimums,false],base.with(7,4n).with(8,index)));
+    assert.equal(state.pending.operation,label);
+  }
 });
