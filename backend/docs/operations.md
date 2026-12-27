@@ -18,7 +18,7 @@ Aplikasi belum di-hosting. Bagian ini menjelaskan pengaturan yang dibutuhkan bil
 | --- | --- |
 | `CIPHERBOUNTY_ORIGIN` | Origin publik lengkap, misalnya `https://demo.example`. Cookie sesi menjadi `Secure` dan permintaan dari host lain ditolak. |
 | `CIPHERBOUNTY_CLIENT_IP_HEADER` | Header yang diisi proxy dengan alamat pengunjung, misalnya `x-forwarded-for`. Wajib jika origin bukan localhost. Server memakai alamat terakhir di header itu, jadi proxy harus menambahkannya sendiri. Tanpa header ini login mengembalikan 503. |
-| `CIPHERBOUNTY_BIND`, `PORT` | Alamat dan port untuk `npm run web:start`. Bawaannya `127.0.0.1` dan `3097`. Jika alamatnya bukan loopback, isi juga `CIPHERBOUNTY_ORIGIN`. Tanpa itu login mengembalikan 503. |
+| `CIPHERBOUNTY_BIND`, `PORT` | Alamat dan port untuk `npm run web:start`. Bawaannya `127.0.0.1` dan `3097`. Jika alamatnya bukan loopback, isi juga `CIPHERBOUNTY_ORIGIN`. Tanpa itu login mengembalikan 503. Hal yang sama terjadi jika `next` dijalankan langsung tanpa `CIPHERBOUNTY_BIND`, karena Next mendengarkan di semua alamat. |
 | `CIPHERBOUNTY_DATABASE_URL` | Koneksi PostgreSQL. Jalankan migrasi lewat `npm run web:db` dengan variabel yang sama. Jangan isi saat menjalankan tes. |
 | `CIPHERBOUNTY_LOG_RPC` | RPC chain 97 dengan log historis, bila RPC publik tidak cukup. |
 

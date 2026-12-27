@@ -236,6 +236,7 @@ contract ProgramEscrowV3Test is TestFhevm {
         _assertOpeningRejected(_table(), 200 * UNIT + 1);
         _assertOpeningRejected(_table(), type(uint64).max);
         _open(200 * UNIT);
+        _assertAvailable(200 * UNIT);
     }
 
     function test_RewardTableIsFixedAfterOpening() public {
@@ -379,6 +380,44 @@ contract ProgramEscrowV3Test is TestFhevm {
         _assertStatus(C, ProgramEscrowV3.Status.Paid);
         _assertAvailable(2 * UNIT);
         _assertWallets(150 * UNIT, 8 * UNIT);
+    }
+
+    function test_LocksInOneBlockCannotExceedTheBalance() public {
+        _open(40 * UNIT);
+        uint256 requested = block.number;
+        _authorize(A, CRITICAL);
+        _authorize(B, CRITICAL);
+        assertEq(block.number, requested);
+        _assertAvailable(0);
+        _settleAward(B, FAILED);
+        _settleAward(A, SUCCESS);
+        _assertAvailable(0);
+    }
+
+    function test_AnUnsettledAwardOperationCannotBeReplaced() public {
+        _open(40 * UNIT);
+        _authorize(A, CRITICAL);
+        (uint256 lock,,) = escrow.operationOf(A);
+        address[3] memory parties = [owner, triager, researcher];
+        for (uint256 i; i < parties.length; ++i) {
+            vm.prank(parties[i]);
+            vm.expectRevert(ProgramEscrowV3.InvalidAward.selector);
+            escrow.reserve(A);
+        }
+        vm.expectRevert(ProgramEscrowV3.InvalidAward.selector);
+        escrow.claim(A);
+        _settleAward(A, SUCCESS);
+
+        escrow.claim(A);
+        (uint256 payout,,) = escrow.operationOf(A);
+        vm.expectRevert(ProgramEscrowV3.InvalidOperation.selector);
+        escrow.finalize(lock, SUCCESS, "");
+        vm.expectRevert(ProgramEscrowV3.InvalidAward.selector);
+        escrow.claim(A);
+        (uint256 current,,) = escrow.operationOf(A);
+        assertEq(current, payout);
+        _settleAward(A, SUCCESS);
+        _assertStatus(A, ProgramEscrowV3.Status.Paid);
     }
 
     function test_ProgramOperationsAndAwardsRunTogether() public {
@@ -533,6 +572,27 @@ contract ProgramEscrowV3Test is TestFhevm {
         _settleAward(C, SUCCESS);
         _settleAward(keccak256("synthetic award D"), FAILED);
         assertFalse(escrow.fundsProven());
+    }
+
+    function test_RetriesKeepTheUnfundedCountExact() public {
+        _open(40 * UNIT);
+        _authorize(A, CRITICAL);
+        _authorize(B, LOW);
+        assertEq(escrow.unfundedAwards(), 2);
+        _settleAward(A, SUCCESS);
+        _settleAward(B, FAILED);
+        for (uint256 i; i < 3; ++i) {
+            vm.prank(owner);
+            escrow.reserve(B);
+            _settleAward(B, FAILED);
+            assertEq(escrow.unfundedAwards(), 1);
+        }
+        _requestFund(2 * UNIT);
+        _settleProgram(SUCCESS);
+        vm.prank(owner);
+        escrow.reserve(B);
+        _settleAward(B, SUCCESS);
+        assertEq(escrow.unfundedAwards(), 0);
     }
 
     function test_FundsProofEndsWithTheReviewPeriod() public {

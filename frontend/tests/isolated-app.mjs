@@ -15,7 +15,7 @@ export async function runApp(dir, rpc, transport) {
   await writeFile(dir+"/tsconfig.json",JSON.stringify(tsconfig));
   await cp("frontend/next.config.mjs",dir+"/next.config.mjs");
   return spawn(process.execPath,["node_modules/next/dist/bin/next","dev",dir,"--webpack","-H","127.0.0.1","-p","3099"],{
-    env:{...process.env,NEXT_PUBLIC_CB_TEST_RPC:rpc,CIPHERBOUNTY_ORIGIN:origin,NEXT_TELEMETRY_DISABLED:"1"},
+    env:{...process.env,NEXT_PUBLIC_CB_TEST_RPC:rpc,CIPHERBOUNTY_ORIGIN:origin,CIPHERBOUNTY_BIND:"127.0.0.1",NEXT_TELEMETRY_DISABLED:"1"},
     stdio:["ignore","ignore","inherit"],
   });
 }

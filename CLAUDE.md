@@ -112,7 +112,7 @@ For V2 and V3, `getProgram()` re-reads the triager from chain on private routes 
 
 `api.ts` routes by string matching with no route table. On the client, `loginForPath()` in `lib/roles.ts` gates a page by its last URL segment only, so a new private page needs an entry there and an `AuthGate`.
 
-Sign-in, private reads and all POSTs accept only `localhost:3097` or `127.0.0.1:3097` unless `CIPHERBOUNTY_ORIGIN` is set. With any origin other than localhost, sign-in also needs `CIPHERBOUNTY_CLIENT_IP_HEADER` and returns 503 without it. `backend/docs/operations.md` lists the hosting variables. Public GETs do not check the host, so on another port the catalog loads but sign-in returns 403.
+Sign-in, private reads and all POSTs accept only `localhost:3097` or `127.0.0.1:3097` unless `CIPHERBOUNTY_ORIGIN` is set. With any origin other than localhost, sign-in also needs `CIPHERBOUNTY_CLIENT_IP_HEADER` and returns 503 without it. On localhost it needs `CIPHERBOUNTY_BIND`, which `web:dev` and `web:start` set. `backend/docs/operations.md` lists the hosting variables. Public GETs do not check the host, so on another port the catalog loads but sign-in returns 403.
 
 ### Sources of truth
 

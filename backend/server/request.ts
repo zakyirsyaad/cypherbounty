@@ -71,9 +71,10 @@ export function clientNetwork(req: NextRequest, origin: string) {
   const header = process.env.CIPHERBOUNTY_CLIENT_IP_HEADER;
   if (!header) {
     // Only this computer can reach a loopback server, so there is no other caller to limit.
+    // The start command must name the address, because Next listens on every interface by default.
     const local = loopback(new URL(origin).hostname);
-    if (local && loopback(process.env.CIPHERBOUNTY_BIND ?? "127.0.0.1")) return null;
-    throw new Error(local ? "Set CIPHERBOUNTY_ORIGIN before listening outside this computer" :
+    if (local && loopback(process.env.CIPHERBOUNTY_BIND ?? "")) return null;
+    throw new Error(local ? "Set CIPHERBOUNTY_BIND to a loopback address, or CIPHERBOUNTY_ORIGIN for other callers" :
       "Set CIPHERBOUNTY_CLIENT_IP_HEADER to the client address header of the hosting proxy");
   }
   // Earlier entries in a forwarded list come from the caller and can be made up.

@@ -50,12 +50,17 @@ test("expected problems are answered without a log entry",t=>{
 test("the client network comes only from the header that the operator configured",t=>{
   const origin = "https://bounty.example";
   const from = (headers,at=origin) => clientNetwork(request("auth/nonce",headers),at);
+  const bind = process.env.CIPHERBOUNTY_BIND;
+  t.after(()=>{ if (bind === undefined) delete process.env.CIPHERBOUNTY_BIND; else process.env.CIPHERBOUNTY_BIND = bind; });
+  // Next listens on every interface by default, so an unknown address does not count as local.
+  delete process.env.CIPHERBOUNTY_BIND;
+  assert.throws(()=>from({},"http://localhost:3097"),/CIPHERBOUNTY_BIND/);
+  process.env.CIPHERBOUNTY_BIND = "127.0.0.1";
   // A local server has no proxy, and a hosted one must not trust a header that nobody configured.
   assert.equal(from({"x-forwarded-for":"203.0.113.7"},"http://127.0.0.1:3097"),null);
   assert.throws(()=>from({},"http://bounty.example"));
   // Listening on every interface means that a caller from outside can claim to be localhost.
   process.env.CIPHERBOUNTY_BIND = "0.0.0.0";
-  t.after(()=>{ delete process.env.CIPHERBOUNTY_BIND; });
   assert.throws(()=>from({},"http://localhost:3097"),/CIPHERBOUNTY_ORIGIN/);
   process.env.CIPHERBOUNTY_BIND = "127.0.0.1";
   assert.equal(from({},"http://localhost:3097"),null);
