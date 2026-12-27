@@ -1,6 +1,6 @@
 import { isAddressEqual, keccak256, parseEventLogs, type Address, type Hex, type Log } from "viem";
 import { createReceiptReader } from "@chain/src/history";
-import { chain } from "@shared/network";
+import { chain, serverRpc } from "@shared/network";
 import { automatic, display, escrowAt, escrowV3At, operations, phases, sandbox, token,
   type Activity, type Program, type Project } from "@shared/program";
 import manifest from "@chain/deployments/bsc-testnet.json";
@@ -88,7 +88,7 @@ export function decodeActivity(address: Address, logs: Log[], from: bigint, to: 
 
 type Feed = { entries: Activity[]; partial: boolean };
 
-export function createActivityReader(rpc = chain, readReceipt = createReceiptReader(), project = sandbox,
+export function createActivityReader(rpc = chain, readReceipt = createReceiptReader(serverRpc), project = sandbox,
   pinned: readonly Hex[] = project.address === sandbox.address ? demoHashes : []) {
   const firstBlock = BigInt(project.firstBlock);
   // Remember only verified events for this escrow and its latest receipt pointers.

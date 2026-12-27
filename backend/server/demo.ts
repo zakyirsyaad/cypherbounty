@@ -1,10 +1,11 @@
-import { isAddressEqual, parseEventLogs } from "viem";
+import { isAddressEqual, parseAbi, parseEventLogs, type ContractFunctionParameters } from "viem";
 import { createReceiptReader } from "@chain/src/history";
 import { programEscrowAbi } from "@chain/src/abiV2";
-import { chain } from "@shared/network";
-import { receipts, type Proof, type ReceiptResult } from "@shared/demo";
+import { chain, serverRpc } from "@shared/network";
+import { receipts, storedReward, type AccessResult, type Proof, type ReceiptResult } from "@shared/demo";
+import { escrowV3At } from "@shared/program";
 
-export function demoReader(rpc = chain, read = createReceiptReader()) {
+export function demoReader(rpc = chain, read = createReceiptReader(serverRpc)) {
   let pending: Promise<ReceiptResult[]> | undefined;
   async function check(item: Proof, head: bigint): Promise<ReceiptResult> {
     const { hash, address, operation, outcome, awardId } = item;
@@ -39,3 +40,29 @@ export function demoReader(rpc = chain, read = createReceiptReader()) {
 }
 
 export const checkDemo = demoReader();
+
+const accessAbi = parseAbi([
+  "function persistAllowed(bytes32 handle, address account) view returns (bool)",
+  "function isAllowedForDecryption(bytes32 handle) view returns (bool)",
+]);
+
+/** Reads who may decrypt one paid reward. It never requests a decryption. */
+export function accessReader(rpc: Pick<typeof chain, "getChainId" | "getBlockNumber" | "multicall"> = chain) {
+  const { address, awardId, handle, acl, readers } = storedReward;
+  return async (): Promise<AccessResult> => {
+    const [id, blockNumber] = await Promise.all([rpc.getChainId(), rpc.getBlockNumber()]);
+    if (id !== 97) throw new Error("Unexpected network");
+    const permission = { address: acl, abi: accessAbi };
+    const contracts: ContractFunctionParameters[] = [
+      { ...escrowV3At(address), functionName: "awardAmount", args: [awardId] },
+      ...readers.map(({ account }) => account ?
+        { ...permission, functionName: "persistAllowed", args: [handle, account] } :
+        { ...permission, functionName: "isAllowedForDecryption", args: [handle] }),
+    ];
+    const [stored, ...allowed] = await rpc.multicall({ blockNumber, allowFailure: false, contracts });
+    return { block: String(blockNumber), states: readers.map((reader, i) =>
+      stored === handle && allowed[i] === reader.allowed ? "verified" : "mismatch") };
+  };
+}
+
+export const checkAccess = accessReader();

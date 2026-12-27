@@ -4,6 +4,7 @@ import { bscTestnet } from "viem/chains";
 import { escrowAt, type Activity, type Project } from "@shared/program";
 import { decodeActivity, recentActivity } from "./chain";
 import { db, transaction } from "./db";
+import { sharedReads } from "./shared-reads";
 
 // A different provider from the interactive client. Some public endpoints retain only recent logs.
 const archive = createPublicClient({
@@ -132,15 +133,11 @@ export async function indexProgram(project: Project, batches = 1, rpc = archive)
   return { through,head,inserted,rebuilt };
 }
 
-const pending = new Map<Address,Promise<Progress>>();
+const syncs = sharedReads();
+export const forgetActivity = (vault: Address) => syncs.forget(vault);
 const pageSize = 20;
 export async function indexedActivity(project: Project,page: number) {
-  let sync = pending.get(project.address);
-  if (!sync) {
-    sync = indexProgram(project).finally(()=>pending.delete(project.address));
-    pending.set(project.address,sync);
-  }
-  const result = await sync.catch(()=>null);
+  const result = await syncs.get(project.address,()=>indexProgram(project)).catch(()=>null);
   const incomplete = !result || result.through < result.head;
   const stored = await db.query<Activity>(
     `SELECT tx_hash AS hash,block_number AS block,log_index AS "logIndex",action,outcome

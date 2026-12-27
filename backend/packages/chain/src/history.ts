@@ -6,8 +6,8 @@ export const dataSeedUrl = "https://bsc-testnet-dataseed.bnbchain.org";
 
 // A provider may serve the chain tip but return a successful JSON-RPC null
 // for older receipts. Fall back around the viem action, after null is decoded.
-export function createReceiptReader() {
-  const clients = [dataSeedUrl, publicNodeUrl].map(url => createPublicClient({
+export function createReceiptReader(preferred?: string) {
+  const clients = [...(preferred ? [preferred] : []), dataSeedUrl, publicNodeUrl].map(url => createPublicClient({
     chain: bscTestnet, transport: http(url, { timeout: 4000, retryCount: 0 }),
   }));
   return async (hash: Hex) => {

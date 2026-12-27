@@ -162,7 +162,7 @@ test("a V3 program opens with proven rewards, waits for funds, and pays without 
     await reviewer.getByLabel("Bug summary for customer").fill(summary);
     await screenshot(reviewer,"v3-summary-editor");
     await button(reviewer,"Send summary").click();
-    await button(reviewer,"Write bug summary").waitFor({state:"detached"});
+    await button(reviewer,"Send summary").waitFor({state:"detached"});
     await button(owner,"Sync review").click();
     await button(owner,"Read note").click();
     await owner.getByText(summary,{exact:true}).waitFor();

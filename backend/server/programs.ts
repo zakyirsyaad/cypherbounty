@@ -4,7 +4,7 @@ import { bscTestnet } from "viem/chains";
 import { z } from "zod";
 import { createReceiptReader, dataSeedUrl } from "@chain/src/history";
 import { deploymentData } from "@shared/deployment";
-import { chain } from "@shared/network";
+import { chain, serverRpc } from "@shared/network";
 import { policyHash, policySchema } from "@shared/policy";
 import { escrowAt, rotates, sandbox, type Policy, type Project } from "@shared/program";
 import { snapshot } from "./chain";
@@ -85,7 +85,7 @@ export async function getProgram(address: string, verifyRole = true): Promise<Pr
   return verifyRole ? syncRoles(project) : project;
 }
 
-const readReceipt = createReceiptReader();
+const readReceipt = createReceiptReader(serverRpc);
 const archive = createPublicClient({ chain: bscTestnet, transport: http(dataSeedUrl, { timeout: 5000, retryCount: 0 }) });
 const readers = {
   rpc: chain,

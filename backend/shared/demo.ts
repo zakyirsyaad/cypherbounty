@@ -45,3 +45,17 @@ export const examples = [
 export const receipts = examples.flatMap(example => example.receipts);
 export type Proof = typeof receipts[number];
 export type ReceiptResult = { hash: Hex; block?: string; state: "verified" | "unavailable" | "mismatch" };
+
+/** The first Browser V3 reward. Zama's access control contract on chain 97 decides who may decrypt the handle. */
+export const storedReward = {
+  address: browser.vault as Hex, awardId: browser.awards.first as Hex,
+  handle: "0x94898cc3797153927152e0c4b21f548670a103c1f1ff00000000000000610500" as Hex,
+  acl: "0x9Adac873Ae2f737AF011f0778305Cff0B220ac36" as Hex,
+  readers: [
+    { role: "Customer", account: browser.owner as Hex, allowed: true },
+    { role: "Researcher", account: browser.recipient as Hex, allowed: true },
+    { role: "Triager", account: browser.policy.triager as Hex, allowed: false },
+    { role: "Public", account: undefined, allowed: false },
+  ],
+};
+export type AccessResult = { block: string; states: ("verified" | "mismatch")[] };

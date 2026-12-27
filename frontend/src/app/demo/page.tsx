@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { Walkthrough } from "@/components/walkthrough";
+import { StoredReward } from "@/components/stored-reward";
 import { TestnetReceipts } from "@/components/testnet-receipts";
 import styles from "./demo.module.css";
 
@@ -18,6 +19,7 @@ export default function Demo() {
       <Link href="/demo/playground" className="btn secondary">Try the privacy playground</Link>
     </div>
     <Walkthrough/>
+    <StoredReward/>
     <TestnetReceipts/>
     <div className={styles.more}>
       <Link href="/#privacy" className="link">Compare role access</Link>

@@ -64,7 +64,7 @@ export function TriagerApproval({ session, openReviews }: { session: Session; op
       v3 ? "Set the rewards and first deposit below, then finalize the opening." :
       "Fund the escrow below and finalize your first deposit."}</p>}
     {opening && !registry.data.own && <div className="stack-tight divided">
-      <small>A customer key is optional for opening reports. Create one to read private {v3 ? "bug summaries" : "reward recommendations"}.</small>
+      <small>The program accepts reports without a customer key. Create one to read private {v3 ? "bug summaries" : "reward recommendations"}.</small>
       <button type="button" className="link setup-toggle" onClick={openReviews}>{v3 ? "Set up customer key" : "Set up recommendation key"}</button>
     </div>}
     {reviewer && confirming === reviewer.fingerprint && <Dialog title="Approve triager key" close={() => setConfirming(undefined)}>

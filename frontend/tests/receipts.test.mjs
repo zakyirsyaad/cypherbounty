@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { encodeEventTopics, toHex, zeroAddress, zeroHash } from "viem";
-import { demoReader } from "../../backend/server/demo.ts";
+import { accessReader, demoReader } from "../../backend/server/demo.ts";
 import { escrow } from "../../backend/shared/program.ts";
-import { receipts } from "../../backend/shared/demo.ts";
+import { receipts, storedReward } from "../../backend/shared/demo.ts";
 import relay from "../../backend/packages/chain/deployments/bsc-release.json" with {type:"json"};
 import shortfall from "../../backend/packages/chain/deployments/bsc-v3-shortfall.json" with {type:"json"};
 import browser from "../../backend/packages/chain/deployments/bsc-v3-browser.json" with {type:"json"};
@@ -59,4 +59,22 @@ test("a different chain, unconfirmed block or replaced block cannot verify a pay
   assert.ok((await early()).every(r=>r.state==="unavailable"));
   const reorg = demoReader({...node,getBlock:async()=>({hash:zeroHash})},valid);
   assert.ok((await reorg()).every(r=>r.state==="mismatch"));
+});
+
+test("the stored reward is checked against Zama's live decryption permissions",async()=>{
+  const { handle, readers } = storedReward;
+  assert.deepEqual(readers.map(r=>[r.role,r.allowed]),
+    [["Customer",true],["Researcher",true],["Triager",false],["Public",false]]);
+  const reader = (answers,id=97) => accessReader({ getChainId:async()=>id, getBlockNumber:async()=>10n,
+    multicall:async({blockNumber,contracts})=>{
+      assert.equal(blockNumber,10n);
+      assert.deepEqual(contracts.map(c=>c.functionName),
+        ["awardAmount","persistAllowed","persistAllowed","persistAllowed","isAllowedForDecryption"]);
+      return answers;
+    } });
+  assert.deepEqual(await reader([handle,true,true,false,false])(),
+    {block:"10",states:Array(4).fill("verified")});
+  assert.deepEqual((await reader([handle,true,true,true,false])()).states,["verified","verified","mismatch","verified"]);
+  assert.deepEqual((await reader([zeroHash,true,true,false,false])()).states,Array(4).fill("mismatch"));
+  await assert.rejects(reader([handle,true,true,false,false],56)(),/Unexpected network/);
 });

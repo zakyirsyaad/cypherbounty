@@ -25,6 +25,20 @@ test("V3 registry and hosted sign-in limits in an isolated database",async t=>{
     await assert.rejects(storeVerifiedProgram({...project,minimums:["1","5","10","21"]}),{status:409});
   });
 
+  await t.test("a private read without a session never reaches the chain",async t=>{
+    let calls = 0;
+    const { chain } = await import("../../backend/shared/network.ts");
+    t.mock.method(chain,"getBlockNumber",async()=>{ calls++; throw new Error("No chain in this test"); });
+    const { NextRequest } = await import("next/server");
+    const { GET } = await import("../../backend/server/api.ts");
+    const { rows:[{ vault }] } = await db.query("SELECT vault FROM programs LIMIT 1");
+    for (const path of [["programs",vault,"reports"],["programs",vault,"keys"]]) {
+      const req = new NextRequest("http://127.0.0.1:3097/api/"+path.join("/"),{headers:{host:"127.0.0.1:3097"}});
+      assert.equal((await GET(req,{params:Promise.resolve({path})})).status,401);
+    }
+    assert.equal(calls,0);
+  });
+
   await t.test("sign-in attempts from one network cannot block another person's wallet",async t=>{
     const { NextRequest } = await import("next/server");
     const { authenticate } = await import("../../backend/server/auth.ts");

@@ -1,13 +1,13 @@
 import { isAddressEqual, parseEventLogs, zeroHash, type Address, type Hex } from "viem";
 import { z } from "zod";
 import { createReceiptReader } from "@chain/src/history";
-import { chain } from "@shared/network";
+import { chain, serverRpc } from "@shared/network";
 import { escrowAt, type Project } from "@shared/program";
 import { decodeActivity } from "./chain";
 import { db } from "./db";
 import { json, Problem, rateLimit, requireRole, type LoginRole } from "./request";
 
-const readers = { rpc: chain, receipt: createReceiptReader() };
+const readers = { rpc: chain, receipt: createReceiptReader(serverRpc) };
 
 // Record a public pointer, never a wallet-supplied outcome, award ID or amount.
 export async function indexReceipt(project: Project, hash: Hex, sender: Address, source = readers, role?: LoginRole) {

@@ -103,7 +103,7 @@ The Sandbox is hardcoded in `backend/shared/program.ts` and has no `programs` ro
 
 ### Authorization
 
-Public GETs (`programs`, `program`, `activity`, `disclosures`, `demo/receipts`) skip authorization. A private request passes three separate checks, and new private endpoints need all of them:
+Public GETs (`programs`, `program`, `activity`, `disclosures`, `demo/receipts`, `demo/access`) are answered in `publicRead()` and skip authorization. They are rate limited when `CIPHERBOUNTY_CLIENT_IP_HEADER` is set. Program status and activity syncs are shared for five seconds (`server/shared-reads.ts`), and every POST on a program drops both. A status read that sends `x-cb-account` with a valid session is always fresh and renews the shared copy, so use one after a transaction. A private request passes three separate checks, and new private endpoints need all of them:
 
 1. `session()`: the cookie, origin and `x-cb-account` header must match one SIWE session.
 2. `requireRole()`: the active role (`researcher`, `customer`, `triager`). Users pick it themselves, so it grants nothing.

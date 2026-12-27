@@ -1,64 +1,102 @@
 import type { NextRequest } from "next/server";
+import type { Address } from "viem";
 import { authenticate } from "./auth";
 import { dashboard } from "./dashboard";
-import { publicSnapshot } from "./chain";
-import { checkDemo } from "./demo";
-import { indexedActivity } from "./indexer";
+import { checkAccess, checkDemo } from "./demo";
+import { forgetActivity, indexedActivity } from "./indexer";
 import { registered } from "./keys";
 import { approveKey, keysFor, register, reports, submit, updateReport } from "./reports";
 import { getProgram, listPrograms, registerProgram } from "./programs";
 import { recordReceipt } from "./receipts";
 import { addNote, caseContext, handoff, resolveCase } from "./lifecycle";
 import { disclosures, editDisclosure } from "./disclosures";
-import { sandbox } from "@shared/program";
-import { fail, json, originFor, Problem, readBody, requireRole, session } from "./request";
+import { sandbox, type Project } from "@shared/program";
+import { fail, json, limitReads, originFor, Problem, readBody, requireRole, session, type LoginRole } from "./request";
+import { sharedReads } from "./shared-reads";
+import { forgetStatus, programStatus } from "./status";
 
 type Context = { params: Promise<{ path: string[] }> };
 
-async function scope(parts: string[], publicRead = false) {
+async function scope(parts: string[]) {
   if (parts[0] !== "programs") return { project: sandbox, parts };
   if (!parts[1]) throw new Problem(404, "Missing program address.");
-  // Published summaries and confirmed events need no live role lookup. Keep all
-  // other endpoints, including every write, behind the current assignment check.
-  const history = publicRead && parts.length === 3 && ["activity","disclosures"].includes(parts[2]);
-  return { project: await getProgram(parts[1], !history), parts: parts.slice(2) };
+  return { project: await getProgram(parts[1]), parts: parts.slice(2) };
+}
+
+const demoReads = sharedReads();
+const demoChecks: Record<string, () => Promise<unknown>> = {
+  access: checkAccess,
+  async receipts() {
+    const rows = await checkDemo();
+    // A retry has to reach the RPC again.
+    if (rows.some(row => row.state === "unavailable")) demoReads.forget("receipts");
+    return rows;
+  },
+};
+
+async function signedIn(req: NextRequest) {
+  if (!req.headers.has("x-cb-account")) return false;
+  try { await session(req, originFor(req)); return true; }
+  catch (error) {
+    if (error instanceof Problem) return false;
+    throw error;
+  }
+}
+
+/** Answers the routes that need no session, or returns nothing for a private route. */
+async function publicRead(req: NextRequest, path: string[]) {
+  const scoped = path[0] === "programs";
+  const route = (scoped ? path.slice(2) : path).join("/");
+  if (path[0] === "demo" && path.length === 2 && Object.hasOwn(demoChecks, path[1])) {
+    limitReads(req);
+    try { return json(await demoReads.get(path[1], demoChecks[path[1]])); }
+    catch { throw new Problem(503, "Could not check BSC Testnet."); }
+  }
+  if (path.length === 1 && scoped) {
+    limitReads(req);
+    return json(await listPrograms());
+  }
+  if (!["", "program", "disclosures", "activity"].includes(route)) return;
+  limitReads(req);
+  const vault = scoped ? path[1] : sandbox.address;
+  if (route === "" || route === "program") {
+    // Someone who just confirmed a transaction must not see the state from before it.
+    const { project, program } = await programStatus(vault, await signedIn(req));
+    return json(route ? program : { ...program, project });
+  }
+  // Published summaries and confirmed events need no live role lookup.
+  const project = await getProgram(vault, false);
+  if (route === "disclosures") return await disclosures(project);
+  const page = req.nextUrl.searchParams.get("page") ?? "0";
+  if (!/^(0|[1-9][0-9]{0,5})$/.test(page)) throw new Problem(400,"Invalid page.");
+  try {
+    const { entries, partial, more } = await indexedActivity(project,Number(page));
+    const response = json(entries);
+    if (partial) response.headers.set("X-CB-Activity-Partial", "1");
+    if (more) response.headers.set("X-CB-Activity-More","1");
+    return response;
+  } catch {
+    throw new Problem(503, "Could not load activity from BSC Testnet.");
+  }
 }
 
 export async function GET(req: NextRequest, context: Context) {
   try {
     const { path } = await context.params;
-    if (path.length === 2 && path[0] === "demo" && path[1] === "receipts") {
-      try { return json(await checkDemo()); }
-      catch { throw new Problem(503, "Could not check receipts on BSC Testnet."); }
-    }
-    if (path.length === 1 && path[0] === "programs") return json(await listPrograms());
-    const { project, parts } = await scope(path, true);
-    const route = parts.join("/");
-    if (!parts.length) return json({ ...await publicSnapshot(project), project });
-    if (route === "program") return json(await publicSnapshot(project));
-    if (route === "disclosures") return await disclosures(project);
-    if (route === "activity") {
-      const page = req.nextUrl.searchParams.get("page") ?? "0";
-      if (!/^(0|[1-9][0-9]{0,5})$/.test(page)) throw new Problem(400,"Invalid page.");
-      try {
-        const { entries, partial, more } = await indexedActivity(project,Number(page));
-        const response = json(entries);
-        if (partial) response.headers.set("X-CB-Activity-Partial", "1");
-        if (more) response.headers.set("X-CB-Activity-More","1");
-        return response;
-      } catch {
-        throw new Problem(503, "Could not load activity from BSC Testnet.");
-      }
-    }
+    const answer = await publicRead(req, path);
+    if (answer) return answer;
     const origin = originFor(req);
-    if (path[0] === "auth" && route === "auth/session") {
+    if (path.join("/") === "auth/session") {
       try { return json(await session(req, origin)); }
       catch (error) {
         if (error instanceof Problem && error.status === 401) return json({ wallet: null });
         throw error;
       }
     }
+    // Check the session first, so an anonymous caller can't trigger the live role lookup.
     const { wallet, role } = await session(req, origin);
+    const { project, parts } = await scope(path);
+    const route = parts.join("/");
     if (path.length === 1 && route === "dashboard") {
       requireRole(role, "researcher");
       return await dashboard(wallet);
@@ -102,46 +140,52 @@ export async function POST(req: NextRequest, context: Context) {
       return await registerProgram(wallet, body);
     }
     const { project, parts } = await scope(path);
-    const route = parts.join("/");
-    if (route === "receipts") return await recordReceipt(wallet, body, project, role);
-    if (route === "keys") {
-      if (wallet === project.nominee) throw new Problem(403, "Accept the invitation before registering a key.");
-      requireRole(role, wallet === project.owner ? "customer" : wallet === project.triager ? "triager" : "researcher");
-      return await register(wallet, body, project);
-    }
-    if (route === "keys/approve") {
-      requireRole(role, "customer");
-      return await approveKey(wallet, body, project);
-    }
-    if (route === "reports") {
-      requireRole(role, "researcher");
-      return await submit(wallet, body, project);
-    }
-    if (parts.length === 3 && parts[0] === "reports") {
-      const [,id,action] = parts;
-      if (action === "handoff") {
-        requireRole(role, "researcher");
-        return await handoff(wallet, project, id, body);
-      }
-      if (action === "note") {
-        requireRole(role, "triager");
-        return await addNote(wallet, project, id, body);
-      }
-      if (action === "disclosure") {
-        requireRole(role, wallet === project.owner ? "customer" : "researcher");
-        return await editDisclosure(wallet, project, id, body);
-      }
-      if (action === "remediate" || action === "close") {
-        requireRole(role, action === "remediate" ? "customer" : "researcher");
-        return await resolveCase(wallet, project, id, action, body);
-      }
-      if (action === "decision" || action === "consent") {
-        requireRole(role, action === "decision" ? "triager" : "researcher");
-        return await updateReport(wallet, id, action, body, project);
-      }
-    }
-    throw new Problem(404, "Unknown action.");
+    try { return await write(wallet, role, body, project, parts); }
+    // A write can change the triager's key or record a payment.
+    finally { forgetStatus(project.address); forgetActivity(project.address); }
   } catch (error) {
     return fail(error, req);
   }
+}
+
+async function write(wallet: Address, role: LoginRole, body: unknown, project: Project, parts: string[]) {
+  const route = parts.join("/");
+  if (route === "receipts") return await recordReceipt(wallet, body, project, role);
+  if (route === "keys") {
+    if (wallet === project.nominee) throw new Problem(403, "Accept the invitation before registering a key.");
+    requireRole(role, wallet === project.owner ? "customer" : wallet === project.triager ? "triager" : "researcher");
+    return await register(wallet, body, project);
+  }
+  if (route === "keys/approve") {
+    requireRole(role, "customer");
+    return await approveKey(wallet, body, project);
+  }
+  if (route === "reports") {
+    requireRole(role, "researcher");
+    return await submit(wallet, body, project);
+  }
+  if (parts.length === 3 && parts[0] === "reports") {
+    const [,id,action] = parts;
+    if (action === "handoff") {
+      requireRole(role, "researcher");
+      return await handoff(wallet, project, id, body);
+    }
+    if (action === "note") {
+      requireRole(role, "triager");
+      return await addNote(wallet, project, id, body);
+    }
+    if (action === "disclosure") {
+      requireRole(role, wallet === project.owner ? "customer" : "researcher");
+      return await editDisclosure(wallet, project, id, body);
+    }
+    if (action === "remediate" || action === "close") {
+      requireRole(role, action === "remediate" ? "customer" : "researcher");
+      return await resolveCase(wallet, project, id, action, body);
+    }
+    if (action === "decision" || action === "consent") {
+      requireRole(role, action === "decision" ? "triager" : "researcher");
+      return await updateReport(wallet, id, action, body, project);
+    }
+  }
+  throw new Problem(404, "Unknown action.");
 }
