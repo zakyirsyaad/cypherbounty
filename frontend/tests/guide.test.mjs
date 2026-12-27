@@ -4,6 +4,8 @@ import { launch, origin, button, link } from "./browser.mjs";
 import { accessible, layout, ready, screenshot } from "./checks.mjs";
 import { examples, receipts } from "../../backend/shared/demo.ts";
 import { explorer, short } from "../../backend/shared/program.ts";
+import payout from "../../backend/packages/chain/deployments/bsc-v3-browser.json" with { type: "json" };
+import demo from "../../backend/packages/chain/demo-v3.json" with { type: "json" };
 
 let browser;
 before(async()=>{ browser=await launch(); });
@@ -37,14 +39,14 @@ async function follow(page,target,expected) {
   assert.equal(tab.url(),expected);
   await tab.close();
 }
-const stages=["1 Funding","2 Review","3 Budget check","4 Revision","5 Payout"];
-const checks=["60 cUSDCMock","Eligible","Needs revision","Reserved","Paid"];
-const next=["Review the next report","Check 70 cUSDCMock","Reserve 1 cUSDCMock","Claim 1 cUSDCMock"];
+const stages=["1 Opening","2 Severity","3 Low balance","4 Top-up","5 Payout"];
+const checks=["50 cUSDCMock","15 cUSDCMock","Needs funds","Reserved","Paid"];
+const next=["Review a High report","Review a Critical report","Add 10 cUSDCMock","Claim 40 cUSDCMock"];
 const fields = {
   Public:["Paid","Private","Private","Private","Private","Private"],
-  Customer:["Paid","Private","Readable","4 cUSDCMock","1 cUSDCMock","Private"],
-  Triager:["Paid","Readable","Readable","Private","Private","Private"],
-  Researcher:["Paid","Readable","Private","Private","1 cUSDCMock","1 cUSDCMock"],
+  Customer:["Paid","Private","Inferred: High","Readable","8 cUSDCMock","2 cUSDCMock"],
+  Triager:["Paid","Readable","High","Private","Private","Private"],
+  Researcher:["Paid","Readable","Private","Private","Private","2 cUSDCMock"],
 };
 
 test("home and demo fit both themes with no wallet or application data",async t=>{
@@ -198,48 +200,45 @@ test("mobile accordion works at 320px and releases the dialog on desktop resize"
   await link(page,"Workspace").waitFor();
 });
 
-test("privacy trials keep the four views in sync and preserve the independent access record", async t=>{
+test("the V3 playground shows what the contract picked and what each role can read", async t=>{
   const page = await open(t);
   await page.goto(origin+"/demo");
   await ready(page);
   await link(page,"Try the privacy playground").click();
   await page.waitForURL(origin+"/demo/playground");
   await ready(page);
-  const input = page.getByLabel("Requested reward in cUSDCMock");
-  const view = page.locator("main dl dd");
+  const view = page.locator("main dl dd"), note = page.locator("#trial-note");
   const record = await page.locator("#access table").textContent();
   assert.deepEqual(await page.locator("#access thead th").allTextContents(),["Private data",...Object.keys(fields)]);
-  assert.equal(await page.locator("#access tbody td").count(),24);
-  for (const [value,accepted,left] of [["10",true,"50"],["60",true,"0"],["70",false,"60"],["120",false,"60"]]) {
-    await button(page,value).click();
-    assert.equal(await input.inputValue(),value);
-    const status = accepted ? "Reserved" : "Needs revision";
-    assert.match(await page.locator("#trial-note").innerText(), /Recorded V2 contract test/);
-    for (const [name,budget,reward,report,rec] of [
-      ["Public",false,false,false,false],["Customer",true,true,false,true],
-      ["Triager",false,false,true,true],["Researcher",false,true,true,false],
-    ]) {
-      await button(page,name).click();
-      assert.equal(await page.locator("main dl").getAttribute("aria-label"),name+" view");
-      assert.deepEqual(await view.allTextContents(),[status,budget ? left+" cUSDCMock" : "Private",
-        reward ? accepted ? value+" cUSDCMock" : "None reserved" : "Private",
-        report ? "Readable" : "Private",rec ? "10 cUSDCMock" : "Private"]);
+  assert.equal(await page.locator("#access tbody td").count(),32);
+  const severityRow = page.locator("#access tbody tr").filter({hasText:/^Severity/});
+  assert.equal(await severityRow.getByText("Denied").count(),4);
+  const names = ["Low","Medium","High","Critical"];
+  assert.equal(demo.cases.length,12);
+  for (const {balance,severity,reward,status,available} of demo.cases) {
+    const locked = status === 4, name = names[severity], amount = reward+" cUSDCMock";
+    await button(page.getByRole("group",{name:"Available balance"}),String(balance)).click();
+    await button(page.getByRole("group",{name:"Severity"}),name).click();
+    assert.match(await note.innerText(),new RegExp(locked ? "^Reserved" : "^Needs funds"));
+    assert.match(await note.innerText(),new RegExp(amount));
+    assert.match(await note.innerText(),/Recorded V3 contract test/);
+    for (const [role,values] of Object.entries({
+      Public:["Private","Private","Private","Private"],
+      Customer:["Private","Inferred: "+name,amount,available+" cUSDCMock"],
+      Triager:["Readable",name,"Private","Private"],
+      Researcher:["Readable","Private",locked ? amount : "Private","Private"],
+    })) {
+      await button(page,role).click();
+      assert.equal(await page.locator("main dl").getAttribute("aria-label"),role+" view");
+      assert.deepEqual(await view.allTextContents(),[locked ? "Reserved" : "Needs funds",...values]);
     }
   }
-  await input.fill("59.999999");
-  assert.match(await page.locator("#trial-note").innerText(), /0.000001 cUSDCMock remains available/);
-  await input.fill("60.000001");
-  assert.match(await page.locator("#trial-note").innerText(), /exceeds the private balance/);
-  for (const invalid of ["","-1","0","1e4","1.0000001","18446744073709.551616"]) {
-    await input.fill(invalid);
-    assert.equal(await input.getAttribute("aria-invalid"),"true");
-    assert.equal(await view.first().textContent(),"Awaiting input");
-  }
+  await button(page,"Public").click();
+  await page.getByText(/reward is above the balance/).first().waitFor();
   await accessible(page);
+  await screenshot(page,"playground-waiting");
   await button(page,"Dark mode").click();
   await page.setViewportSize({width:320,height:840});
-  await input.fill("18446744073709.551615");
-  assert.match(await page.locator("#trial-note").innerText(), /Browser calculation/);
   await button(page,"Customer").click();
   await layout(page);
   await accessible(page);
@@ -286,12 +285,12 @@ for (const mobile of [false,true]) test((mobile?"mobile dark":"desktop light")+"
     const values=await page.locator("main dd").allTextContents();
     assert.ok(values.includes(checks[i]));
     if(i===2) {
-      assert.deepEqual(values,["70 cUSDCMock","60 cUSDCMock","Needs revision"]);
-      await screenshot(page,"declined-"+(mobile?"mobile":"desktop"));
+      assert.deepEqual(values,["40 cUSDCMock","35 cUSDCMock","Needs funds"]);
+      await screenshot(page,"waiting-"+(mobile?"mobile":"desktop"));
       await accessible(page);
     }
     if(i===4) {
-      assert.deepEqual(values,["1 cUSDCMock","59 cUSDCMock","Paid"]);
+      assert.deepEqual(values,["40 cUSDCMock","5 cUSDCMock","Paid"]);
       await page.getByText("Available to customer",{exact:true}).waitFor();
     }
     await layout(page);
@@ -343,8 +342,8 @@ test("keyboard focus, anchor navigation, program catalog and BscScan destination
   await page.keyboard.press("Tab");
   const firstAction=page.locator("main a[href]:visible, main button:enabled:visible").first();
   assert.ok(await firstAction.evaluate(el=>el.matches(":focus-visible")));
-  const payout=examples[0].receipts[2].hash;
-  await follow(page,link(page,short(payout)+" · Open Relay payout on BscScan"),explorer+"/tx/"+payout);
+  const paid=payout.transactions.finalizeClaim;
+  await follow(page,link(page,short(paid)+" · Open Browser V3 payout on BscScan"),explorer+"/tx/"+paid);
   const nav=page.getByRole("navigation",{name:"Main"});
   await button(nav,"Resources").focus();
   await page.keyboard.press("Enter");
@@ -357,7 +356,7 @@ test("keyboard focus, anchor navigation, program catalog and BscScan destination
   await page.locator("main h2:focus").waitFor();
   await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
-  await page.getByText("Eligible",{exact:true}).waitFor();
+  await page.getByText("Reward locked",{exact:true}).waitFor();
   await link(page,"Skip to receipts").click();
   await page.waitForURL(origin+"/demo#receipts");
   for(const group of examples) {
@@ -394,14 +393,14 @@ test("live check is optional and can recover from missing and conflicting receip
   assert.equal(replies,0);
   await button(page,"Verify receipts").tap();
   await page.getByText(/Could not verify the receipts/).waitFor();
-  for (const text of [/5 of 7 receipts verified/,/6 of 7 receipts verified/,/7 of 7 receipts verified/]) {
+  for (const missing of [2,1,0]) {
     await button(page,"Retry verification").tap();
-    await page.getByText(text).waitFor();
+    await page.getByText(new RegExp("^"+(receipts.length-missing)+" of "+receipts.length+" receipts verified")).waitFor();
     await layout(page);
   }
   await accessible(page);
   await button(page,"Verify again").tap();
-  await page.getByText(/7 of 7 receipts verified/).waitFor();
+  await page.getByText(receipts.length+" of "+receipts.length+" receipts verified.",{exact:true}).waitFor();
   assert.equal(replies,5);
 });
 
@@ -410,7 +409,7 @@ test("live public BSC receipt check from a fresh browser", {skip:!live}, async t
   await page.goto(origin+"/demo");
   await ready(page);
   await button(page,"Verify receipts").click();
-  await page.getByText("7 of 7 receipts verified.",{exact:true}).waitFor({timeout:70000});
+  await page.getByText(receipts.length+" of "+receipts.length+" receipts verified.",{exact:true}).waitFor({timeout:70000});
   await accessible(page);
   await layout(page);
   await screenshot(page,"live-verified");

@@ -5,8 +5,10 @@ import { demoReader } from "../../backend/server/demo.ts";
 import { escrow } from "../../backend/shared/program.ts";
 import { receipts } from "../../backend/shared/demo.ts";
 import relay from "../../backend/packages/chain/deployments/bsc-release.json" with {type:"json"};
-import sandbox from "../../backend/packages/chain/deployments/bsc-web.json" with {type:"json"};
+import shortfall from "../../backend/packages/chain/deployments/bsc-v3-shortfall.json" with {type:"json"};
+import browser from "../../backend/packages/chain/deployments/bsc-v3-browser.json" with {type:"json"};
 
+const app = browser.transactions, short = shortfall.transactions, v2 = relay.transactions;
 const blockHash = toHex(978, {size:32});
 const blockNumber = 8n;
 const node = {
@@ -26,29 +28,29 @@ test("verify fixed program receipts, sharing only concurrent RPC reads", async()
   const check = demoReader(node, async hash=>{reads++;return valid(hash);});
   const [a,b] = await Promise.all([check(),check()]);
   assert.deepEqual(a,b);
-  assert.equal(reads,7);
+  assert.equal(reads,12);
   assert.ok(a.every(r=>r.state==="verified" && r.block==="8"));
-  assert.deepEqual(a.map(r=>r.hash),[relay.transactions.finalizeTopUp, relay.transactions.finalizeReserve,
-    relay.transactions.finalizeClaim,relay.transactions.finalizeRefund,sandbox.transactions.finalizeOverBudget,
-    sandbox.transactions.finalizeReserve,sandbox.transactions.finalizeClaim]);
+  assert.deepEqual(a.map(r=>r.hash),[app.finalizeOpen,app.finalizeReserve,app.finalizeClaim,app.finalizeClaimSecond,
+    short.finalizeShort,short.finalizeRetry,short.finalizeClaimSecond,short.finalizeRefund,
+    v2.finalizeTopUp,v2.finalizeReserve,v2.finalizeClaim,v2.finalizeRefund]);
   await check();
-  assert.equal(reads,14);
+  assert.equal(reads,24);
 });
 
 test("an unavailable receipt never becomes a decline, and a mismatch never becomes success",async()=>{
   const check = demoReader(node,async hash=>{
     const entry=valid(hash);
     switch (hash) {
-      case relay.transactions.finalizeTopUp: throw Error("no archive");
-      case relay.transactions.finalizeReserve: entry.to=zeroAddress;break;
-      case relay.transactions.finalizeClaim: entry.logs[0].topics[3]=zeroHash;break;
-      case relay.transactions.finalizeRefund: entry.status="reverted";break;
-      case sandbox.transactions.finalizeOverBudget: entry.logs[0].data=toHex(1,{size:32});break;
-      case sandbox.transactions.finalizeReserve: entry.logs[0].removed=true;break;
+      case app.finalizeOpen: throw Error("no archive");
+      case app.finalizeReserve: entry.to=zeroAddress;break;
+      case app.finalizeClaim: entry.logs[0].topics[3]=zeroHash;break;
+      case app.finalizeClaimSecond: entry.status="reverted";break;
+      case short.finalizeShort: entry.logs[0].data=toHex(1,{size:32});break;
+      case short.finalizeRetry: entry.logs[0].removed=true;break;
     }
     return entry;
   });
-  assert.deepEqual((await check()).map(r=>r.state),["unavailable","mismatch","mismatch","mismatch","mismatch","mismatch","verified"]);
+  assert.deepEqual((await check()).map(r=>r.state),["unavailable",...Array(5).fill("mismatch"),...Array(6).fill("verified")]);
 });
 
 test("a different chain, unconfirmed block or replaced block cannot verify a payout",async()=>{

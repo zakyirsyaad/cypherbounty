@@ -2,79 +2,89 @@
 
 import { useState } from "react";
 import { LockKeyhole } from "lucide-react";
-import trace from "@chain/demo-v2.json";
-import privacy from "@chain/privacy-v2.json";
-import { parseAmount } from "@chain/src/input";
-import { checkRequest } from "@/lib/preview";
-import { statuses } from "@shared/program";
+import demo from "@chain/demo-v3.json";
+import { awardLabel, severities, statuses } from "@shared/program";
 import styles from "./playground.module.css";
 
-const { cases, permissions } = privacy;
+const { cases, permissions } = demo;
 const roles = { outsider:"Public", owner:"Customer", triager:"Triager", researcher:"Researcher" };
 type Role = keyof typeof roles;
 const readers = Object.keys(roles) as Role[];
 const fields = {
-  budget:"Available budget", reward:"Reserved reward", paid:"Payout", earnings:"Opt-in earnings",
-  report:"Report and evidence", recommendation:"Suggested reward",
+  rewards:"Reward per severity", severity:"Severity", budget:"Available balance", waiting:"Reward waiting for funds",
+  reward:"Locked reward", paid:"Payout", earnings:"Opt-in earnings", report:"Report and evidence",
 };
 type Field = keyof typeof fields;
+const balances = [...new Set(cases.map(item => item.balance))];
+const reserved = 4;
+const token = (amount: number) => amount + " cUSDCMock";
+const canRead = (field: Field, role: Role) => (permissions[field] as string[]).includes(role);
 
-function simulate(input: string) {
-  try { return checkRequest(input); } catch { return null; }
+/** Nobody can decrypt the severity. The triager knows it because they chose it, and the customer can match the amount. */
+function severityFor(role: Role, name: string) {
+  if (role === "triager") return name;
+  return role === "owner" && "Inferred: " + name;
+}
+
+function explain(role: Role, locked: boolean, reward: number) {
+  if (role === "outsider") return locked ?
+    "The public sees that a reward was locked, plus the wallet addresses and timing. The amount and the severity stay encrypted." :
+    "The public can work out that this reward is above the balance. If the public minimums and wraps are close to it, they can narrow the severity down too.";
+  if (role === "owner") return locked ?
+    "The customer set the reward table, so the amount tells them the severity. They can’t read the report." :
+    "The customer sees how much is missing. They can add funds, but they can’t change the " + token(reward) + ".";
+  if (role === "triager") return "The triager chose the severity after reading the report. They can’t read the reward or the balance.";
+  return locked ? "The researcher can read the reward once it is locked, and the customer can’t lower it." :
+    "The researcher learns that the reward is waiting for funds. They can read the amount once it is locked.";
 }
 
 export function Playground() {
-  const [input,setInput] = useState(String(trace.requested));
+  const [balance,setBalance] = useState(balances[0]);
+  const [severity,setSeverity] = useState(2);
   const [role,setRole] = useState<Role>("outsider");
-  const trial = simulate(input);
-  const fixture = cases.find(entry=>entry.amount === trial?.amount);
-  const result = fixture ?? trial;
-  const approved = result?.status === 4;
-  const aboveCap = result && parseAmount(result.amount) > parseAmount(String(trace.cap));
-  const privateValues = {
-    budget: result && result.remaining + " cUSDCMock",
-    reward: approved ? result?.amount + " cUSDCMock" : "None reserved",
-    report: "Readable",
-    recommendation: "10 cUSDCMock",
-  };
+  const { reward, status, available } = cases.find(item => item.balance === balance && item.severity === severity)!;
+  const name = severities[severity], locked = status === reserved;
+  const label = awardLabel(statuses[status], { version:3 });
+  const view: [string, string | false][] = [
+    [fields.report, canRead("report",role) && "Readable"],
+    [fields.severity, severityFor(role,name)],
+    ["Reward", canRead(locked ? "reward" : "waiting",role) && token(reward)],
+    [fields.budget, canRead("budget",role) && token(available)],
+  ];
   return <section className={styles.trial} aria-label="Reward simulation">
     <div className={styles.inputs}>
-      <h2>Test a reservation</h2>
-      <p>The customer has {trace.before} cUSDCMock left. The public limit is {trace.cap} per reward.</p>
-      <label htmlFor="request">Requested reward in cUSDCMock</label>
-      <input id="request" inputMode="decimal" value={input} autoComplete="off" maxLength={24}
-        onChange={event=>setInput(event.target.value)} aria-invalid={!result} aria-describedby="trial-note"/>
-      <div role="group" aria-label="Contract examples" className={styles.examples}>
-        {cases.map(item=><button key={item.amount} type="button" aria-pressed={fixture === item}
-          onClick={()=>setInput(item.amount)}>{item.amount}</button>)}
+      <h2>Set a severity</h2>
+      <p>The customer already encrypted one reward per severity. Choose what the triager decides and how much the program has left.</p>
+      <h3 id="severity-label">Severity</h3>
+      <div role="group" aria-labelledby="severity-label" className={styles.examples}>
+        {severities.map((item,i) => <button key={item} type="button" aria-pressed={severity === i}
+          onClick={() => setSeverity(i)}>{item}</button>)}
+      </div>
+      <h3 id="balance-label">Available balance</h3>
+      <div role="group" aria-labelledby="balance-label" className={styles.balances}>
+        {balances.map(item => <button key={item} type="button" aria-pressed={balance === item}
+          onClick={() => setBalance(item)}>{item}</button>)}
       </div>
       <div aria-live="polite" aria-atomic="true" id="trial-note" className={styles.result}>
-        {result ? <>
-          <strong className={approved ? styles.allowed : styles.declined}>{approved ? "Approved" : "Declined"}</strong>
-          <p>{approved ? "The reward fits both limits." : aboveCap ? "This exceeds the public limit." :
-            "This fits the public limit but exceeds the private balance."} {result.remaining} cUSDCMock remains available.</p>
-          <small>{fixture ? "Recorded V2 contract test" : "Browser calculation using the V2 rules"}</small>
-        </> : <p>Enter a positive amount with up to six decimal places, such as 0.25.</p>}
+        <strong className={locked ? styles.allowed : styles.declined}>{label}</strong>
+        <p>{locked ? "The contract picked " + token(reward) + " and locked it. " + token(available) + " remains available." :
+          "The contract picked " + token(reward) + ", which is above the balance. It locked nothing and keeps the full reward for a later try."}</p>
+        <small>Recorded V3 contract test</small>
       </div>
     </div>
     <div className={styles.view}>
       <h2>Who can see the result?</h2>
-      <div role="group" aria-label="View reservation as" className={styles.tabs}>
+      <div role="group" aria-label="View reward as" className={styles.tabs}>
         {readers.map(id=><button type="button" key={id} onClick={()=>setRole(id)}
           aria-pressed={role===id}>{roles[id]}</button>)}
       </div>
       <dl aria-label={roles[role]+" view"} aria-live="polite">
-        <div><dt>Public status</dt><dd>{result ? statuses[result.status] : "Awaiting input"}</dd></div>
-        {(Object.keys(privateValues) as (keyof typeof privateValues)[]).map(field=>
-          <div key={field}><dt>{fields[field]}</dt><dd>
-            {!result ? "–" : permissions[field].includes(role) ? privateValues[field] :
-              <span><LockKeyhole size={14} aria-hidden/>Private</span>}
-          </dd></div>)}
+        <div><dt>Public status</dt><dd>{label}</dd></div>
+        {view.map(([field,value]) => <div key={field}><dt>{field}</dt><dd>
+          {value || <span><LockKeyhole size={14} aria-hidden/>Private</span>}
+        </dd></div>)}
       </dl>
-      <p>{role === "outsider" ? "The public sees the outcome, wallet addresses and timing. A decline gives no reason, but people can infer that the amount was above the balance." :
-        role === "owner" ? "The customer sets the amount and is the only one who can read the remaining budget." :
-        role === "triager" ? "The triager suggests 10 in this example. They cannot read the customer’s final amount." :
-        "The researcher can read the reward after the escrow reserves it."}</p>
+      <p>{explain(role,locked,reward)}</p>
     </div>
   </section>;
 }
@@ -82,23 +92,22 @@ export function Playground() {
 export function AccessChecks() {
   return <section className={styles.audit} id="access" tabIndex={-1} aria-labelledby="access-title">
     <h2 id="access-title">Decryption tests</h2>
-    <p>These local tests cover a 10 cUSDCMock payout and the researcher’s decision to record it.
-      Public represents an unrelated wallet. Changing the trial above leaves this record intact.</p>
+    <p>These local V3 tests try to decrypt every private value with each wallet. Public represents an unrelated wallet.
+      Nobody can decrypt the severity, not even the triager who sent it. The choices above don’t change this record.</p>
     <table>
       <thead><tr><th scope="col">Private data</th>{readers.map(id=><th scope="col" key={id}>{roles[id]}</th>)}</tr></thead>
       <tbody>{(Object.keys(fields) as Field[]).map(field=>
-        <tr key={field}><th scope="row">{fields[field]}<small>{field==="report" || field==="recommendation" ?
-          "OpenPGP" : "FHEVM simulator"}</small></th>
+        <tr key={field}><th scope="row">{fields[field]}<small>{field==="report" ? "OpenPGP" : "FHEVM simulator"}</small></th>
           {readers.map(id=>{
-            const allowed = permissions[field].includes(id);
+            const allowed = canRead(field,id);
             return <td key={id} className={allowed ? styles.allowed : undefined}>
               <span aria-hidden="true">{roles[id]}</span>{allowed ? "Allowed" : "Denied"}
             </td>;
           })}
         </tr>)}</tbody>
     </table>
-    <p>Run <code>npm run test:privacy</code> from the repository to reproduce all four reservations and the access checks.
-      The contract tests expect a specific permission error. Message tests check the recipient keys and try decryption.
-      A service timeout cannot count as a denial.</p>
+    <p>Run <code>npm run demo:v3</code> from the repository to reproduce all twelve results and the access checks.
+      The contract tests expect a specific permission error, so a service timeout can’t count as a denial.
+      Report tests check the recipient keys and try decryption.</p>
   </section>;
 }

@@ -61,6 +61,17 @@ npm run testnet:v3:shortfall
 
 Perintah `prepare` membuat tiga akun uji di direktori V1 jika belum ada, lalu mencetak alamat dan saldonya. **Perintah `run` dan `shortfall` menyiarkan transaksi ke chain 97.** `run` berjalan dari deploy sampai satu reward `Paid`. `shortfall` memakai escrow lain dan berlanjut sampai refund, termasuk menunggu jendela lima menit. Sponsor membutuhkan minimal 0,003 tBNB. Penerima tidak butuh gas karena sponsor yang mengirim klaim. Hash disimpan ke `run-v3.json` atau `run-v3-shortfall.json` sebelum siaran dan pemanggilan ulang melanjutkan transaksi yang sama.
 
+Alur lewat aplikasi web memakai perintah terpisah. Jalankan aplikasi di port 3097 dan `npm run web:db` lebih dulu, lalu tiap tahap berurutan.
+
+```sh
+npm run testnet:v3:browser -- open
+npm run testnet:v3:browser -- award
+npm run testnet:v3:browser -- rotate
+npm run testnet:v3:browser -- prove
+```
+
+**Keempat tahap ini juga menyiarkan transaksi ke chain 97**, dengan batas total 0,02 tBNB. Skrip hanya mau menandatangani panggilan ke kontrak, penerima dan nominal token milik uji ini. Hash dan transaksi bertanda tangan disimpan ke `run-v3-browser.json` sebelum siaran. Saat dipanggil ulang, skrip memeriksa receipt yang sudah tercatat, menyiarkan ulang byte yang sama jika transaksinya belum sampai ke chain, lalu melanjutkan langkah berikutnya.
+
 ## Alur dana di BSC Testnet
 
 Konfigurasi [aset uji Zama](https://www.zama.org/post/zama-developer-program-mainnet-season-6-build-confidential-finance-on-bnb-chain) menggunakan [USDCMock](https://testnet.bscscan.com/address/0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC) dan [cUSDCMock](https://testnet.bscscan.com/address/0xbD875FBC6048461f703691793049Da082CeF9e78). Script memeriksa chain 97, antarmuka ERC-7984, simbol, enam desimal, aset dasar dan rasio 1 banding 1. Sponsor menjadi `owner` saat deploy. Alamat triager awal, batas per reward dalam unit terkecil, masa penyelesaian dalam detik dan hash kebijakan publik ditetapkan saat deploy.
@@ -75,7 +86,7 @@ Skenario fork memulai dengan 100 token. Deposit 101 gagal, deposit 100 berhasil,
 
 ## Perbedaan V3
 
-[ProgramEscrowV3](../contracts/src/ProgramEscrowV3.sol) memakai getter, posisi enum, tanda tangan event dan domain persetujuan yang sama dengan V2. Konstruktornya menambah empat minimum publik: Low, Medium, High dan Critical. Kontrak menerima chain 97, 56 dan 31337, tetapi aplikasi hanya memakai 97. V3 belum di-deploy di jaringan publik.
+[ProgramEscrowV3](../contracts/src/ProgramEscrowV3.sol) memakai getter, posisi enum, tanda tangan event dan domain persetujuan yang sama dengan V2. Konstruktornya menambah empat minimum publik: Low, Medium, High dan Critical. Kontrak menerima chain 97, 56 dan 31337, tetapi aplikasi hanya memakai 97. [Tiga program V3](testnet.md#cipherbounty-severity-v3) sudah berjalan di BSC Testnet.
 
 | Fungsi | Pemanggil dan waktu | Hasil |
 | --- | --- | --- |
@@ -87,7 +98,7 @@ Skenario fork memulai dengan 100 token. Deposit 101 gagal, deposit 100 berhasil,
 | `claim(awardId)` | Siapa pun | Mengirim reward ke penerima. |
 | `finalize(id, result, proof)` | Siapa pun | Mencatat hasil. Beberapa operasi bisa difinalisasi dalam urutan apa pun. |
 
-`operationOf(awardId)` memberi operasi yang tertunda untuk satu reward. `operations(id)` mengembalikan 0 setelah operasi selesai atau diganti. `fundsProven()` bernilai true hanya jika tidak ada percobaan penguncian atau refund setelah bukti terakhir dan `unfundedAwards()` nol. [Klien V3](../packages/chain/src/escrowV3.ts) menyediakan `prepareOpening`, `prepareAward`, `prepareFunding`, `prepareFinalization` dan `decryptAmounts`.
+`operationOf(awardId)` memberi operasi yang tertunda untuk satu reward. `operations(id)` mengembalikan 0 setelah operasi selesai atau diganti. `fundsProven()` bernilai true hanya jika tidak ada percobaan penguncian atau refund setelah bukti terakhir dan `unfundedAwards()` nol. Reward yang sudah diotorisasi tidak bisa dibatalkan. Jika sponsor tidak pernah mendanai reward yang menunggu, `unfundedAwards()` tidak kembali ke nol dan bukti dana program itu tidak bisa berlaku lagi. Mengubahnya memerlukan versi kontrak baru. [Klien V3](../packages/chain/src/escrowV3.ts) menyediakan `prepareOpening`, `prepareAward`, `prepareFunding`, `prepareFinalization` dan `decryptAmounts`.
 
 Biaya FHE pada simulator lokal, diukur oleh `test_HomomorphicCostStaysWithinProtocolLimits`. Batas yang dipakai tes adalah 20.000.000 HCU per transaksi dan 5.000.000 HCU berurutan. Kontrak `HCULimit` di BSC Testnet memakai dua batas yang sama saat dibaca pada 27 Desember 2026.
 

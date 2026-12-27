@@ -6,7 +6,7 @@ import styles from "./demo.module.css";
 
 export const metadata = {
   title: "Guided demo",
-  description: "Follow an encrypted reward from a declined reservation to a paid claim. Check public receipts on BSC Testnet.",
+  description: "Follow two encrypted rewards from severity to payment, including one that waits for funds. Check public receipts on BSC Testnet.",
 };
 
 export default function Demo() {
@@ -14,7 +14,7 @@ export default function Demo() {
     <Link href="/" className="back"><ArrowLeft size={17} aria-hidden/>Overview</Link>
     <h1>Guided demo</h1>
     <div className={"between " + styles.subtitle}>
-      <p>Replay a local V2 contract test with synthetic values. No wallet or gas required.</p>
+      <p>Replay a local V3 contract test with synthetic values. No wallet or gas required.</p>
       <Link href="/demo/playground" className="btn secondary">Try the privacy playground</Link>
     </div>
     <Walkthrough/>

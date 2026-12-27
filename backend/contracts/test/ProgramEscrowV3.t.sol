@@ -928,6 +928,161 @@ contract ProgramEscrowV3Test is TestFhevm {
         assertEq(decrypt(escrow.awardAmount(B), address(escrow), "researcher"), 40 * UNIT);
     }
 
+    /// The wallet-free walkthrough replays these synthetic values. No public network is involved.
+    function test_GuidedDemoV3() public {
+        _open(50 * UNIT);
+        assertTrue(escrow.fundsProven());
+        _logAvailable("deposit");
+        _reward(A, HIGH);
+        _logReward("first", A);
+        _logAvailable("afterFirst");
+        _claim(A);
+
+        _authorize(B, CRITICAL);
+        _settleAward(B, FAILED);
+        assertFalse(escrow.fundsProven());
+        _logReward("second", B);
+        _logStatus("waitingStatus", B);
+        _logAvailable("whileWaiting");
+        vm.expectRevert(ProgramEscrowV3.InvalidAward.selector);
+        vm.prank(outsider);
+        escrow.claim(B);
+
+        _requestFund(10 * UNIT);
+        _settleProgram(SUCCESS);
+        _logAvailable("afterTopUp");
+        vm.prank(researcher);
+        escrow.reserve(B);
+        _settleAward(B, SUCCESS);
+        _logReward("locked", B);
+        _logStatus("reservedStatus", B);
+        _logAvailable("remaining");
+        _claim(B);
+        _logStatus("paidStatus", B);
+        emit log_named_uint("paid", decrypt(escrow.awardTransferred(B), address(escrow), "researcher") / UNIT);
+        _assertWallets(140 * UNIT, 55 * UNIT);
+    }
+
+    /// Every severity against three balances. The playground shows these results and computes none itself.
+    function test_PlaygroundCasesV3() public {
+        _open(50 * UNIT);
+        _playground(50);
+        uint256 opened = vm.snapshotState();
+        _reward(A, HIGH);
+        _playground(35);
+        assertTrue(vm.revertToState(opened));
+        _reward(A, CRITICAL);
+        _playground(10);
+    }
+
+    function _playground(uint64 balance) private {
+        for (uint8 severity = LOW; severity <= CRITICAL; ++severity) {
+            uint256 checkpoint = vm.snapshotState();
+            uint64 reward = _table()[severity];
+            bool covered = reward <= balance * UNIT;
+            _assertAvailable(balance * UNIT);
+            _authorize(B, severity);
+            _settleAward(B, covered ? SUCCESS : FAILED);
+            _assertStatus(B, covered ? ProgramEscrowV3.Status.Reserved : ProgramEscrowV3.Status.NeedsFunds);
+            _assertAmount(B, reward);
+            emit log_named_uint("balance", balance);
+            emit log_named_uint("severity", severity);
+            _logReward("reward", B);
+            _logStatus("status", B);
+            _logAvailable("available");
+            assertTrue(vm.revertToState(checkpoint));
+        }
+    }
+
+    function test_PlaygroundPermissionsV3() public {
+        _open(50 * UNIT);
+        euint64[4] memory rewards = escrow.rewards();
+        for (uint256 i; i < 4; ++i) {
+            _probe(rewards[i], _table()[i], false);
+        }
+        emit log_named_string("rewards", "owner");
+
+        bytes memory signature = _consent(A, 1, block.timestamp + 1 days);
+        (externalEuint8 encrypted, bytes memory proof) = encryptUint8(HIGH, address(escrow), triager);
+        vm.prank(triager);
+        escrow.authorizeAward(A, researcher, 1, block.timestamp + 1 days, signature, encrypted, proof);
+        _settleAward(A, SUCCESS);
+        euint8 severity = euint8.wrap(externalEuint8.unwrap(encrypted));
+        _denySeverity(severity, owner, "owner");
+        _denySeverity(severity, triager, "triager");
+        _denySeverity(severity, researcher, "researcher");
+        _denySeverity(severity, outsider, "outsider");
+        emit log_named_string("severity", "none");
+        _probe(escrow.awardAmount(A), 15 * UNIT, true);
+        emit log_named_string("reward", "owner researcher");
+        _probe(escrow.available(), 35 * UNIT, false);
+        emit log_named_string("budget", "owner");
+
+        nonces = 1;
+        _authorize(B, CRITICAL);
+        _settleAward(B, FAILED);
+        _probe(escrow.awardAmount(B), 40 * UNIT, false);
+        emit log_named_string("waiting", "owner");
+
+        _claim(A);
+        _probe(escrow.awardTransferred(A), 15 * UNIT, true);
+        emit log_named_string("paid", "owner researcher");
+        vm.prank(researcher);
+        escrow.recordReputation(A);
+        euint128 earnings = escrow.reputation(researcher);
+        assertEq(decrypt(earnings, address(escrow), "researcher"), 15 * UNIT);
+        _denyEarnings(earnings, owner, "owner");
+        _denyEarnings(earnings, triager, "triager");
+        _denyEarnings(earnings, outsider, "outsider");
+        emit log_named_string("earnings", "researcher");
+    }
+
+    function _logAvailable(string memory field) private {
+        emit log_named_uint(field, decrypt(escrow.available(), address(escrow), "owner") / UNIT);
+    }
+
+    function _logReward(string memory field, bytes32 award) private {
+        emit log_named_uint(field, decrypt(escrow.awardAmount(award), address(escrow), "owner") / UNIT);
+    }
+
+    function _logStatus(string memory field, bytes32 award) private {
+        emit log_named_uint(field, uint8(escrow.statusOf(award)));
+    }
+
+    /// The customer can read every probed amount. `shared` amounts also belong to the researcher.
+    function _probe(euint64 handle, uint64 value, bool shared) private {
+        assertEq(decrypt(handle, address(escrow), "owner"), value);
+        if (shared) assertEq(decrypt(handle, address(escrow), "researcher"), value);
+        else _deny(handle, researcher, "researcher");
+        _deny(handle, triager, "triager");
+        _deny(handle, outsider, "outsider");
+        _denyPublic(handle);
+    }
+
+    function _denySeverity(euint8 handle, address reader, string memory label) private {
+        _expectDenial(euint8.unwrap(handle), reader);
+        this.readSeverity(handle, label);
+    }
+
+    function _denyEarnings(euint128 handle, address reader, string memory label) private {
+        _expectDenial(euint128.unwrap(handle), reader);
+        this.readEarnings(handle, label);
+    }
+
+    function _expectDenial(bytes32 handle, address reader) private {
+        vm.expectRevert(
+            abi.encodeWithSelector(ICleartextErrors.CleartextErrorUserNotAuthorizedForDecrypt.selector, handle, reader)
+        );
+    }
+
+    function readSeverity(euint8 handle, string calldata label) external returns (uint8) {
+        return decrypt(handle, address(escrow), label);
+    }
+
+    function readEarnings(euint128 handle, string calldata label) external returns (uint128) {
+        return decrypt(handle, address(escrow), label);
+    }
+
     function _deny(euint64 handle, address reader, string memory label) private {
         vm.expectRevert(
             abi.encodeWithSelector(

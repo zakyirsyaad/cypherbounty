@@ -6,7 +6,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: { default: "CipherBounty | Private bug bounty payouts", template: "%s | CipherBounty" },
-  description: "See how a bug bounty escrow checks encrypted budgets and pays researchers with Zama on BSC Testnet.",
+  description: "A bug bounty escrow that picks each reward from an encrypted severity and pays researchers with Zama on BSC Testnet.",
   icons: { icon: "/cipher.png" },
 };
 export default function Layout({ children }: { children: React.ReactNode }) {

@@ -3,8 +3,8 @@ import { programPath, type Project } from "@shared/program";
 
 export const logins = {
   researcher: { title: "Researcher", description: "Submit private reports and claim rewards." },
-  customer: { title: "Customer", description: "Create programs, fund escrow and allocate rewards." },
-  triager: { title: "Triager", description: "Review assigned reports and authorize rewards." },
+  customer: { title: "Customer", description: "Create programs, set encrypted rewards and fund the escrow." },
+  triager: { title: "Triager", description: "Review assigned reports and decide their severity." },
 } as const;
 export type Login = keyof typeof logins;
 // Next resolves dynamic route parameters before passing them to the page.

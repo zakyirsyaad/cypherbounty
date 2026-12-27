@@ -24,11 +24,11 @@ Pada 27 Desember 2026 [skrip V3](../scripts/testnet-v3.mjs) menjalankan satu pro
 
 Dari otorisasi sampai `Paid` tercatat 31 detik dalam empat transaksi. Angka ini berasal dari skrip, jadi tidak setara dengan alur Relay lewat browser. Pada akhir uji, wallet penerima punya 0 tBNB dan belum pernah mengirim transaksi. Biaya gas total **0,0009007762 tBNB**, di luar 0,0003 tBNB yang dikirim ke triager. Nominal dan severity di atas adalah nilai sintetis yang tertulis di skrip. Event dan calldata hanya memuat bentuk terenkripsinya.
 
-Program tetap `Open`. Rotasi triager dan alur lewat browser belum diuji di testnet untuk V3.
+Program tetap `Open`. Rotasi triager dan alur lewat browser diuji di [Browser V3](#cipherbounty-browser-v3).
 
 ## CipherBounty Shortfall V3
 
-Program kedua pada hari yang sama menguji dana kurang sampai refund dengan wallet yang sama. [Manifest](../packages/chain/deployments/bsc-v3-shortfall.json) memuat 26 transaksi, dan `npm run testnet:verify:v3` memeriksa kedua program V3.
+Program kedua pada hari yang sama menguji dana kurang sampai refund dengan wallet yang sama. [Manifest](../packages/chain/deployments/bsc-v3-shortfall.json) memuat 26 transaksi, dan `npm run testnet:verify:v3` memeriksa semua program V3.
 
 | Tahap | Bukti BscScan | Hasil |
 | --- | --- | --- |
@@ -40,6 +40,24 @@ Program kedua pada hari yang sama menguji dana kurang sampai refund dengan walle
 | Penutupan | [Tutup intake](https://testnet.bscscan.com/tx/0x79b4a0e353b998bac0df5466903d09e1233d7c4875c40d10580d60e820dd56b0) · [Refund](https://testnet.bscscan.com/tx/0xa3fd3ec21ad5a5f8f27616f198454ec7c45b6fcc3906b562d895d8054ebd65c9) · [Finalisasi](https://testnet.bscscan.com/tx/0x2ce2baf4162c3969e613f4b28f5543be8476962470275d558ddbeb6085bb45e3) | Setelah jendela lima menit, saldo sponsor naik 2. Saldo tersedia 0 dan fase `Settled`. |
 
 Hasil `Failed` pada reservasi terlihat publik. Orang luar tahu saldo tidak menutup reward itu, tetapi tidak tahu nominal, saldo atau severity-nya. Mint, approve dan wrap memperlihatkan total 9 USDCMock. Biaya gas total **0,0014764386 tBNB**, di luar 0,0003 tBNB untuk triager. Nominal di tabel adalah nilai sintetis dari skrip dan sudah dicocokkan lewat dekripsi oleh wallet yang berhak.
+
+## CipherBounty Browser V3
+
+Program ketiga pada hari yang sama berjalan lewat aplikasi web, bukan lewat pemanggilan kontrak langsung. [Skrip browser](../scripts/testnet-v3-browser.mjs) membuka Chrome dengan satu profil per wallet lalu menekan tombol yang sama dengan pengguna. Enkripsi, dekripsi dan konfirmasi blok memakai layanan Zama dan BSC Testnet yang asli. Kunci wallet uji tetap di proses skrip, dan halaman hanya menerima antarmuka EIP-1193. Tidak ada orang yang memakai ekstensi wallet dalam uji ini.
+
+[Manifest](../packages/chain/deployments/bsc-v3-browser.json) memuat 22 transaksi dari empat wallet.
+
+| Tahap | Bukti BscScan | Hasil |
+| --- | --- | --- |
+| Pembukaan | [Deploy](https://testnet.bscscan.com/tx/0xa7a8a2de5ca6762e45773bdbe2525e2272eb2af6f2cc60873d166a0a40543678) · [Wrap](https://testnet.bscscan.com/tx/0x0a9ad81ba45b9d867fa6b947cfd9236ad7e68d894d4a1d648f4ca4f751bd176f) · [Open](https://testnet.bscscan.com/tx/0x34d5b0e569bedc69aa2f539e50b8e8369c08e06dd0417962dd8c72c070ee809e) · [Finalisasi](https://testnet.bscscan.com/tx/0x0fe6862bb7a3162e4973a3ce4e114bb122519c136b2802ac73d0a575b9fd988d) | [Escrow V3](https://testnet.bscscan.com/address/0xc62C1e5Fd314F804B7F11f3efFf32cd1c2c9f9CF) terbuka dengan deposit 10. Aplikasi mengenkripsi empat reward dan deposit di browser. |
+| Laporan pertama | [Severity terenkripsi](https://testnet.bscscan.com/tx/0x24393f5515e02b6a9464498a24a2a141d6049786787b8ac0fe75062877ade68a) · [Finalisasi](https://testnet.bscscan.com/tx/0x49f46cc599b58f7303f94b7af053ae13ca8b542661ec123ad9cecfc9630aec42) · [Klaim](https://testnet.bscscan.com/tx/0xc8b17f7a3053ecad4e7ee8c9355ab9c8d957b0a79dd0be3fc2da22085e45c0c1) · [Finalisasi](https://testnet.bscscan.com/tx/0x7b0f7c120c9d6c08eb325125313deb3205498af44076caccd82170013382a81d) | Triager pertama memilih High. Reward 2 terkunci dan dibayar. Peneliti mengirim klaimnya sendiri. |
+| Ganti triager | [Nominasi](https://testnet.bscscan.com/tx/0x7e5ec0b606c8ecb5bbb6a6abb6a6601adedab9b6ce03ee964ac5326157a3a073) · [Terima peran](https://testnet.bscscan.com/tx/0xc0cd99fea629e4cc60143af978eff192c63350fa9e8f43c3bcaecbdadf03be24) | Penugasan versi 2 aktif. Customer menyetujui kunci laporan triager baru di aplikasi. |
+| Laporan kedua | [Severity terenkripsi](https://testnet.bscscan.com/tx/0xe6f9fd6e8022c8fb953df53ecbc2990e5da201514d16686cfed10d701790e637) · [Finalisasi](https://testnet.bscscan.com/tx/0x616335c082bb7220d0ac5792e98d79bbbd98a9bd76c7be54d04cbf41a319dbbe) · [Klaim](https://testnet.bscscan.com/tx/0x0048414d6a409786b9dccf47c4ef4b53194f57d5bd511596c24275ce8de9b9fe) · [Finalisasi](https://testnet.bscscan.com/tx/0xbac7f7fab4318299f62df345642040cdb2398d80c07e6947f2313d28e26b97e7) | Triager kedua memilih Medium. Reward 1 terkunci dan dibayar. |
+| Bukti dana | [Permintaan](https://testnet.bscscan.com/tx/0xe19d387b13f28cd94dd8e9d8b5b9f333f827ce08d05f5ed547a173ccb4106df4) · [Finalisasi](https://testnet.bscscan.com/tx/0x590272738f87299169aad868be343182d930295d0b36ccb06c0e9fe3bd372ca9) | Saldo 7 masih menutup satu reward Critical sebesar 5. |
+
+Dari severity terkirim sampai `Paid` tercatat 48 detik untuk laporan pertama dan 44 detik untuk laporan kedua. Skrip juga memeriksa setiap POST ke server dan akan gagal jika ada field reward, severity atau nominal. Biaya gas total **0,0012087469 tBNB**, di luar dua kiriman 0,0003 tBNB untuk peneliti dan triager baru. Nominal dan severity di tabel adalah nilai sintetis.
+
+Program tetap `Open` dengan jendela penyelesaian satu hari. Laporan dan kunci publiknya hanya ada di database tempat uji dijalankan. Pada database baru, `npm run web:seed:v3` menampilkan programnya, tetapi triager harus mendaftarkan kunci lagi sebelum program itu menerima laporan.
 
 ## CipherBounty Relay V2
 
