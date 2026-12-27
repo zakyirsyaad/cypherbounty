@@ -8,7 +8,7 @@ CipherBounty memisahkan isi laporan bug dari pembayaran reward. Researcher menge
 
 Sebelum laporan pertama, kontrak juga membuktikan bahwa tiap reward memenuhi minimum publiknya dan saldo cukup untuk satu reward Critical.
 
-Program baru memakai V3. Pada 27 Desember 2026 [satu program V3](https://testnet.bscscan.com/address/0xa840917B42093bD7b523f42420f3d29A1Ba5Cb7E) berjalan di BSC Testnet dari deploy sampai [satu reward dibayar](https://testnet.bscscan.com/tx/0x82ff5f0ec0f1afc33b43d6bbc37dd98390ad6a826d9316b17b4824b1fb8d51ad). Periksa dengan `npm run testnet:verify:v3`. Bukti testnet lain di bawah berasal dari V1 dan V2, tempat customer mengisi nominal tiap reward dan kontrak memeriksanya terhadap saldo terenkripsi.
+Program baru memakai V3. Pada 27 Desember 2026 [satu program V3](https://testnet.bscscan.com/address/0xa840917B42093bD7b523f42420f3d29A1Ba5Cb7E) berjalan di BSC Testnet dari deploy sampai [satu reward dibayar](https://testnet.bscscan.com/tx/0x82ff5f0ec0f1afc33b43d6bbc37dd98390ad6a826d9316b17b4824b1fb8d51ad). [Program kedua](https://testnet.bscscan.com/address/0x42501b9FFD94887EF58659C356bB1f3edBA8Fc10) menahan satu reward Critical sampai customer menambah dana, membayarnya penuh, lalu mengembalikan sisanya. Periksa keduanya dengan `npm run testnet:verify:v3`. Bukti testnet lain di bawah berasal dari V1 dan V2, tempat customer mengisi nominal tiap reward dan kontrak memeriksanya terhadap saldo terenkripsi.
 
 **Demo khusus chain 97 dengan cUSDCMock dan laporan sintetis.** Frontend dan PostgreSQL dijalankan lokal. Kontrak belum diaudit independen. Jangan gunakan dana mainnet, kunci produksi atau laporan kerentanan nyata.
 

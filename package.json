@@ -72,6 +72,7 @@
     "testnet:v3:check": "npm run build && tsx --tsconfig frontend/tsconfig.json backend/scripts/testnet-v3.mjs check",
     "testnet:v3:prepare": "npm run build && tsx --tsconfig frontend/tsconfig.json backend/scripts/testnet-v3.mjs prepare",
     "testnet:v3:run": "npm run build && tsx --tsconfig frontend/tsconfig.json backend/scripts/testnet-v3.mjs run",
+    "testnet:v3:shortfall": "npm run build && tsx --tsconfig frontend/tsconfig.json backend/scripts/testnet-v3.mjs shortfall",
     "testnet:verify": "npm run build && node --import tsx backend/scripts/verify-demo.ts",
     "testnet:verify:web": "node --import tsx backend/scripts/verify-web.ts",
     "testnet:verify:lab": "tsx --tsconfig frontend/tsconfig.json backend/scripts/verify-lab.mjs",

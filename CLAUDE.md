@@ -57,7 +57,7 @@ npm run test:contracts -- --match-contract ProgramEscrowV2Test --match-test test
 - Leave `CIPHERBOUNTY_DATABASE_URL` unset for tests. `isolatedDatabase()` creates a temporary `cb_test_*` database in the private cluster and refuses to run otherwise.
 - `PLAYWRIGHT_CHANNEL=chromium` uses Playwright's own browser instead of Chrome.
 
-`testnet:deploy`, `testnet:fund`, `testnet:claim` and `testnet:v3:run` broadcast real testnet transactions with keys stored in `~/.local/share/cipherbounty/`. Do not run them unless asked. The `testnet:verify*` scripts only read. `testnet:v3:check` simulates V3 on live testnet state without wallets or gas.
+`testnet:deploy`, `testnet:fund`, `testnet:claim`, `testnet:v3:run` and `testnet:v3:shortfall` broadcast real testnet transactions with keys stored in `~/.local/share/cipherbounty/`. Do not run them unless asked. The `testnet:verify*` scripts only read. `testnet:v3:check` simulates V3 on live testnet state without wallets or gas.
 
 ## Architecture
 
@@ -84,7 +84,7 @@ A contract cannot branch on an encrypted comparison. `fund`, `reserve`, `claim` 
 
 ### Versions
 
-`project.version` is 2 or 3, and a missing version means V1. The built-in Sandbox and the Lab example are V1, Relay is V2, and every program created in the UI is V3, as is the demo in `bsc-v3.json`. Never compare the number directly:
+`project.version` is 2 or 3, and a missing version means V1. The built-in Sandbox and the Lab example are V1, Relay is V2, and every program created in the UI is V3, as are the demos in `bsc-v3.json` and `bsc-v3-shortfall.json`. Never compare the number directly:
 
 - `rotates(project)` (V2 and V3): triager rotation (`triagerEpoch`, `nominee`), partial-payout retry, private earnings.
 - `automatic(project)` (V3): the contract picks the reward from the customer's encrypted table and the triager's encrypted severity.

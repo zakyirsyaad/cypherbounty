@@ -51,14 +51,15 @@ Perintah `claim` juga menyiapkan gas 0,0001 tBNB untuk triager dan 0,0005 tBNB u
 npm run testnet:v3:check
 ```
 
-Perintah `check` menjalankan deploy, pembukaan, otorisasi dan klaim lewat `eth_simulateV1` pada state BSC Testnet terbaru. Enkripsi memakai relayer testnet dan verifier input Zama yang asli. Wallet dibuat di memori, tanpa gas dan tanpa siaran transaksi. Simulasi tidak punya bukti KMS, jadi hasil dua `finalize` diganti dengan penulisan slot storage. Karena itu `check` tidak membuktikan finalisasi. Pada 27 Desember 2026 semua langkah lolos dengan total 7.774.629 gas.
+Perintah `check` menjalankan kedua alur V3 lewat `eth_simulateV1` pada state BSC Testnet terbaru. Enkripsi memakai relayer testnet dan verifier input Zama yang asli. Wallet dibuat di memori, tanpa gas dan tanpa siaran transaksi. Simulasi tidak punya bukti KMS, jadi hasil `finalize` diganti dengan penulisan slot storage. Karena itu `check` tidak membuktikan finalisasi. Perintah ini mencakup program dengan satu reward dan program dengan dana kurang sampai refund. Pada 27 Desember 2026 keduanya lolos dengan total 7.774.689 dan 11.580.333 gas, belum termasuk finalisasi.
 
 ```sh
 npm run testnet:v3:prepare
 npm run testnet:v3:run
+npm run testnet:v3:shortfall
 ```
 
-Perintah `prepare` membuat tiga akun uji di direktori V1 jika belum ada, lalu mencetak alamat dan saldonya. **Perintah `run` menyiarkan transaksi ke chain 97** dari deploy sampai satu reward `Paid`. Sponsor membutuhkan minimal 0,003 tBNB. Penerima tidak butuh gas karena sponsor yang mengirim klaim. Hash disimpan ke `run-v3.json` sebelum siaran dan pemanggilan ulang melanjutkan transaksi yang sama.
+Perintah `prepare` membuat tiga akun uji di direktori V1 jika belum ada, lalu mencetak alamat dan saldonya. **Perintah `run` dan `shortfall` menyiarkan transaksi ke chain 97.** `run` berjalan dari deploy sampai satu reward `Paid`. `shortfall` memakai escrow lain dan berlanjut sampai refund, termasuk menunggu jendela lima menit. Sponsor membutuhkan minimal 0,003 tBNB. Penerima tidak butuh gas karena sponsor yang mengirim klaim. Hash disimpan ke `run-v3.json` atau `run-v3-shortfall.json` sebelum siaran dan pemanggilan ulang melanjutkan transaksi yang sama.
 
 ## Alur dana di BSC Testnet
 

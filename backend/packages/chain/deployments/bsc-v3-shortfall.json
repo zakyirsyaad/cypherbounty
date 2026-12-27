@@ -1,0 +1,68 @@
+{
+  "chainId": 97,
+  "abiVersion": 3,
+  "contractCommit": "490339f8b91eab13c35bf302f9182d60919902f8",
+  "vault": "0x42501b9FFD94887EF58659C356bB1f3edBA8Fc10",
+  "owner": "0x61D30185E981A3eBF87E1e7Ddad0fbe0B9441e0D",
+  "recipient": "0xDF3Ba65Ac806c4191565cf576D93a5DC72FAcf5C",
+  "token": "0xbD875FBC6048461f703691793049Da082CeF9e78",
+  "policy": {
+    "version": 3,
+    "minimums": [
+      "0.25",
+      "0.5",
+      "1",
+      "3"
+    ],
+    "title": "CipherBounty Shortfall",
+    "description": "A synthetic V3 program. A Critical reward waits for a top-up instead of being cut, then the rest is refunded.",
+    "scope": [
+      "CipherBounty V3 shortfall demo on BSC Testnet"
+    ],
+    "rules": "Send synthetic reports only. Do not test systems you do not own. Rewards use mock tokens without value.",
+    "triager": "0x7d2cb0160f1dAFA3A3f47F6196053539c7080577",
+    "cap": "5",
+    "settlement": 300
+  },
+  "policyHash": "0x3d7cecddce47d91bf7885bce99b7530c0e6564295b0a4638ce304c841ed0f0d3",
+  "creationHash": "0x3974fea5239afd2ef788e35aba62b75192c9c682fcc7b75e8a575286f1d32160",
+  "runtimeHash": "0x6cd7e97ab9b95e870f4a1a5bb315ac357035859ac77636fbdce363f795fe6419",
+  "firstBlock": "150898275",
+  "awards": {
+    "first": "0xedcbaaf4c02772ae3771d289b3ca9e1c27b36277376e99ecc984121fc7160658",
+    "second": "0x105d82514bb102222100853d500dec8bd95a09c55f1b8ba780d97e3ba8ba4e1a"
+  },
+  "funding": "5",
+  "topUp": "4",
+  "wrapped": "9",
+  "gasTbnb": "0.0014764386",
+  "allocationTbnb": "0.0003",
+  "transactions": {
+    "deploy": "0x00dfcd8dc9859f56f259f68d7e3076241b3fb8ac70f50fb26f83a47567205aaf",
+    "mint": "0x8989c00c57c31d4f36071dd54951b3805e2f72264663cb385b29cf333d547193",
+    "approve": "0xeed32bfe1f5327ef6838add51e33690e1f53d9178cdb9ef4a76dd594538fad53",
+    "wrap": "0x73d90ee33c5f1e5839bfdfa175d86f14371a5b4c1cb7aceb5fc0970d98646dc3",
+    "operator": "0x7fc9a10bc52e70dfc76fe9c88685bd3c0a2ff5483103b94cfd26ef6b31dc5033",
+    "open": "0x5736a6b06a5ef772085acd399006ee30df00ad26116c62dda244bdfcc6290a8e",
+    "revoke": "0x65614894a2edbbabbf9ea8297b36287e911b58ee65acf3c468ced435fe61198b",
+    "finalizeOpen": "0xec6ee586163ecaafbe4639b7a89a607cd0d425dfe58c351e00f495985c10c6a2",
+    "triagerGas": "0xacecb824c6b87741395d2aa285a8190fa390affb052322986ac1c3628b8175ce",
+    "authorizeFirst": "0xc808ee71de27ddab8c855250dce06d2bcae09ea2cb5ec6db0047edfa5aa8f051",
+    "authorizeSecond": "0x84120611de96bb971f2387f5e5afa9d036eb58bf6ced29541909bcd33b9ecfbc",
+    "finalizeShort": "0xe705966c1356028bb1eafbba790a447e79e53c2602035bf363d592fbc7839d8c",
+    "finalizeFirst": "0xcd9c8cacda6fbc8ba1e807d133bc71b7ad997198251f1632775216d79055df45",
+    "operatorTopUp": "0xcee81d24cd66a1177f0f7be9899a1cbe56042b9fc5a35544d0cbd1fd6314d8b9",
+    "topUp": "0x627377ced70cca9f95c50190ec6ef91f9c9c8c5cf252c6e733ddc5776b33adee",
+    "revokeTopUp": "0x45764d5e3d9e941a088df9acabaddfa92daa73c37cd3249e481f4178d7a56738",
+    "finalizeTopUp": "0x9b5d3e06f84f35cfe18dbb667717a6ef0546684fd5e14ef38a0fa4653aae6124",
+    "retry": "0x1e1f7e756674704ce5c8b79e8c426577423408061060e65e3236949d700d29bc",
+    "finalizeRetry": "0x98f496127dc2cf8f97d7dcab0a32b3f4e58d09a8f7bf64255297ff855374e6a3",
+    "claimFirst": "0x6ff13e8544c828fbc1a30a7e907546818ac8fa727dca7c4632dfd22af97fd748",
+    "claimSecond": "0x3aad6d0d95937f9ab3dcfa722bea05190e3a6a90687c59de5caa2913948fe1e4",
+    "finalizeClaimSecond": "0x5bfe8c3433dbbe833ab7d911b85711f59f10ee2345020b82e944c95a89e3a16a",
+    "finalizeClaimFirst": "0xf82c7b12aa0c740fbd0fcb79d682104e474d73b9eed9583a641a470787dc9802",
+    "close": "0x79b4a0e353b998bac0df5466903d09e1233d7c4875c40d10580d60e820dd56b0",
+    "refund": "0xa3fd3ec21ad5a5f8f27616f198454ec7c45b6fcc3906b562d895d8054ebd65c9",
+    "finalizeRefund": "0x2ce2baf4162c3969e613f4b28f5543be8476962470275d558ddbeb6085bb45e3"
+  }
+}
