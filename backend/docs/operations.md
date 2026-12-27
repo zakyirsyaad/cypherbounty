@@ -17,12 +17,15 @@ Aplikasi belum di-hosting. Bagian ini menjelaskan pengaturan yang dibutuhkan bil
 | Variabel | Isi |
 | --- | --- |
 | `CIPHERBOUNTY_ORIGIN` | Origin publik lengkap, misalnya `https://demo.example`. Cookie sesi menjadi `Secure` dan permintaan dari host lain ditolak. |
-| `CIPHERBOUNTY_CLIENT_IP_HEADER` | Header yang diisi proxy dengan alamat pengunjung, misalnya `x-forwarded-for`. Wajib jika origin bukan localhost. Server memakai alamat terakhir di header itu, jadi proxy harus menambahkannya sendiri. Tanpa header ini login mengembalikan 503. |
+| `CIPHERBOUNTY_CLIENT_IP_HEADER` | Header yang diisi proxy dengan alamat pengunjung, misalnya `x-forwarded-for`. Wajib jika origin bukan localhost. Server memakai alamat terakhir di header itu, jadi proxy harus menambahkan atau menggantinya di setiap permintaan, dan aplikasi tidak boleh bisa diakses tanpa lewat proxy. Jika tidak, pengunjung bisa mengisi header itu sendiri dan melewati batas login serta batas pembacaan API. Tanpa pengaturan ini login mengembalikan 503. Jika sudah diatur tetapi permintaan datang tanpa header itu, login dan semua pembacaan API publik mengembalikan 503, jadi arahkan pemeriksaan kesehatan lewat proxy atau ke halaman biasa. |
 | `CIPHERBOUNTY_BIND`, `PORT` | Alamat dan port untuk `npm run web:start`. Bawaannya `127.0.0.1` dan `3097`. Jika alamatnya bukan loopback, isi juga `CIPHERBOUNTY_ORIGIN`. Tanpa itu login mengembalikan 503. Hal yang sama terjadi jika `next` dijalankan langsung tanpa `CIPHERBOUNTY_BIND`, karena Next mendengarkan di semua alamat. |
 | `CIPHERBOUNTY_DATABASE_URL` | Koneksi PostgreSQL. Jalankan migrasi lewat `npm run web:db` dengan variabel yang sama. Jangan isi saat menjalankan tes. |
+| `CIPHERBOUNTY_RPC` | RPC chain 97 untuk status, peran, receipt dan pemeriksaan demo di server. Indexer aktivitas memakai `CIPHERBOUNTY_LOG_RPC`. Dua RPC publik menjadi cadangan. Harus berupa alamat HTTP. Nilainya tidak masuk ke kode browser atau log server, tetapi skrip `testnet:verify` juga memakainya dan bisa mencetaknya saat gagal. Browser tetap memakai RPC publik. |
 | `CIPHERBOUNTY_LOG_RPC` | RPC chain 97 dengan log historis, bila RPC publik tidak cukup. |
 
 Batas permintaan login dihitung per jaringan pengunjung, bukan per wallet, supaya orang lain tidak bisa memblokir login wallet tertentu. Database hanya menyimpan digest alamat itu.
+
+Pembacaan API publik dibatasi 300 per menit per jaringan. Hitungannya ada di memori proses, jadi tidak menambah beban database, tetapi hilang saat server dimulai ulang dan tidak dibagi antarproses. Batas ini hanya aktif jika `CIPHERBOUNTY_CLIENT_IP_HEADER` diisi, dan tidak menghitung tampilan halaman. Status program dibagi ke semua pengunjung selama lima detik. Jika memakai beberapa proses, tiap proses punya salinan dan hitungan sendiri.
 
 Kesalahan yang tidak terduga menghasilkan satu baris JSON di log server: `reference`, metode, rute, nama error dan kodenya. Alamat escrow dan ID laporan diganti penanda. Pesan error, wallet dan isi permintaan tidak dicatat. Pengguna melihat `Reference` yang sama di layar, jadi minta kode itu saat menelusuri masalah.
 
@@ -31,7 +34,7 @@ Kesalahan yang tidak terduga menghasilkan satu baris JSON di log server: `refere
 1. Jalankan `npm run web:index` dan periksa checkpoint per alamat. Rentang log berukuran maksimal 4.500 blok. Setiap batch memeriksa chain, hash blok, identitas escrow dan tiga konfirmasi. Hanya log klaim dengan hasil sukses yang berhak menandai bukti payout.
 2. Program menyimpan pointer receipt jika browser menerima konfirmasi lebih dulu. Saat sebuah rentang melewatkan receipt yang masih kanonis, sinkronisasi menahan checkpoint dan mempertahankan pointer. Ulangi dari checkpoint dengan sumber log lengkap. Bila hash checkpoint berubah, proyeksi event untuk escrow itu dibangun ulang.
 3. Saat RPC status gagal, detail publik tetap menampilkan kebijakan dan mencoba memuat riwayat. Daftar parsial diberi label. Workspace privat V2 dan V3 memerlukan kesepakatan penugasan pada head dan blok dengan tiga konfirmasi. Hindari memproses informasi triase yang belum dikonfirmasi.
-4. Bila transaksi telah terkirim, baca hash asli dan `pendingId`. Gunakan finalisasi operasi yang sama. Periksa `statusOf`, penerima dan event final sebelum menyimpulkan payout telah selesai. Jangan mengirim dana pengganti hanya berdasarkan timeout.
+4. Bila transaksi telah terkirim, baca hash asli dan `pendingId`. Di V3 `pendingId` hanya mencakup operasi customer, jadi baca `operationOf(awardId)` untuk reward atau klaim. Gunakan finalisasi operasi yang sama. Periksa `statusOf`, penerima dan event final sebelum menyimpulkan payout telah selesai. Jangan mengirim dana pengganti hanya berdasarkan timeout.
 5. `web:seed:lab` dan `web:seed:release` hanya memulihkan metadata publik contoh. Untuk program sendiri, simpan policy lengkap, hash deploy, alamat escrow dan cadangan PostgreSQL terenkripsi. Log blockchain tidak berisi isi laporan, persetujuan kunci atau naskah kebijakan. Pulihkan database ke cluster lokal terpisah, periksa versi dan jalankan ulang migrasi serta indexer sebelum beralih.
 
 ## Kunci dan akses tim

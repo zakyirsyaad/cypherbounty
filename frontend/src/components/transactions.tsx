@@ -90,9 +90,12 @@ function WalletTransactions({ session, children }: { session: Session; children:
 
   async function refresh() {
     void cache.invalidateQueries({ queryKey: ["gas", session.account] });
+    // Anonymous status reads can be a few seconds old. A signed-in read is current and renews the shared copy.
+    await readStatus().catch(() => {});
     await cache.invalidateQueries({ predicate: q => q.queryKey[1] === project.address &&
       ["program","award","award-summary","operator","reports","balance","activity","reputation","wrapping","unwrapping","keys","case"].includes(String(q.queryKey[0])) });
   }
+  const readStatus = () => api<Program>(programApi(project), session.account);
   // The history queue holds only public hashes. Saving a link never repeats a wallet call.
   function updateLinks(tx: Hex, saved: boolean) {
     const queue = new Set([...links, ...savedLinks(historyKey)]);
@@ -183,7 +186,7 @@ function WalletTransactions({ session, children }: { session: Session; children:
     running.current = true;
     setBusy(true); setError(false); setHash(undefined); setMessage(name);
     try {
-      const current = await api<Program>(programApi(project));
+      const current = await readStatus();
       if (rotates(project) && (current.project?.triagerEpoch !== project.triagerEpoch ||
           current.project?.triager !== project.triager || current.project?.nominee !== project.nominee)) {
         throw new Notice("The triager assignment changed. Review the updated program before signing.");

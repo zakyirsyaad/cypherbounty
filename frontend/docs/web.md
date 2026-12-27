@@ -152,7 +152,8 @@ Rute program memakai awalan `/api/programs/{vault}`. Sandbox juga melayani awala
 | `POST /api/auth/role` | Kirim `role` berupa `researcher`, `customer` atau `triager`. Perpindahan peran mempertahankan masa berlaku sesi. |
 | `GET /api/programs`, `POST /api/programs` | Katalog publik dan pendaftaran deployment oleh customer |
 | `GET /api/dashboard` | Ringkasan laporan penulis lintas program setelah login, tanpa isi, nominal, kunci atau tanda tangan. Referensi reward hanya dikirim setelah laporan diterima. |
-| `GET /api/programs/{vault}` | Snapshot escrow dan peran terkonfirmasi |
+| `GET /api/programs/{vault}` | Snapshot escrow dan peran terkonfirmasi. Tanpa sesi, jawabannya bisa berumur sampai lima detik. |
+| `GET /api/demo/receipts`, `GET /api/demo/access` | Pemeriksaan bukti testnet yang tetap dan izin dekripsi satu reward, tanpa wallet |
 | `GET /activity?page=0`, `POST /receipts` | Maksimal 20 event per halaman, header `X-CB-Activity-More` atau `X-CB-Activity-Partial`, verifikasi pointer transaksi |
 | `GET /keys`, `POST /keys`, `POST /keys/approve` | Kunci publik dan persetujuan fingerprint. Researcher memakai `GET /keys?view=own` untuk memulihkan draf lokal setelah menerima penugasan baru. Hanya kunci publik milik wallet itu yang dikirim. |
 | `POST /reports`, `GET /reports?view=mine` | Pengiriman dan metadata milik penulis |

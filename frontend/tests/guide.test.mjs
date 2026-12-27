@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test, before, after } from "node:test";
 import { launch, origin, button, link } from "./browser.mjs";
 import { accessible, layout, ready, screenshot } from "./checks.mjs";
-import { examples, receipts } from "../../backend/shared/demo.ts";
+import { examples, receipts, storedReward } from "../../backend/shared/demo.ts";
 import { explorer, short } from "../../backend/shared/program.ts";
 import payout from "../../backend/packages/chain/deployments/bsc-v3-browser.json" with { type: "json" };
 import demo from "../../backend/packages/chain/demo-v3.json" with { type: "json" };
@@ -10,7 +10,7 @@ import demo from "../../backend/packages/chain/demo-v3.json" with { type: "json"
 let browser;
 before(async()=>{ browser=await launch(); });
 after(async()=>{ await browser?.close(); });
-const endpoint = origin+"/api/demo/receipts";
+const endpoint = origin+"/api/demo/receipts", access = origin+"/api/demo/access";
 const live = process.env.CB_VERIFY_LIVE === "1";
 
 async function open(t, width=1280, mobile=false) {
@@ -26,7 +26,7 @@ async function open(t, width=1280, mobile=false) {
   t.after(async()=>{
     await ctx.close();
     assert.deepEqual(errors,[]);
-    assert.deepEqual(calls.filter(([verb,path])=>verb!=="GET" || path!==endpoint && path!==origin+"/api/programs"),[]);
+    assert.deepEqual(calls.filter(([verb,path])=>verb!=="GET" || ![endpoint,access].includes(path) && path!==origin+"/api/programs"),[]);
   });
   return p;
 }
@@ -40,7 +40,15 @@ async function follow(page,target,expected) {
   await tab.close();
 }
 const stages=["1 Opening","2 Severity","3 Low balance","4 Top-up","5 Payout"];
-const checks=["50 cUSDCMock","15 cUSDCMock","Needs funds","Reserved","Paid"];
+// Each row shows the value from the local test, then what an outsider sees at that step.
+const E = "Encrypted";
+const rows=[
+  [["First deposit","50 cUSDCMock",E],["Critical reward","40 cUSDCMock",E],["Proof of funds","Confirmed","Confirmed"]],
+  [["Severity","High",E],["Reward locked","15 cUSDCMock",E],["Still available","35 cUSDCMock",E],["Reservation","Reserved","Reserved"]],
+  [["Reward due","40 cUSDCMock",E],["Still available","35 cUSDCMock",E],["Reservation","Needs funds","Needs funds"]],
+  [["Available after top-up","45 cUSDCMock",E],["Reward locked","40 cUSDCMock",E],["Reservation","Reserved","Reserved"]],
+  [["Received by researcher","40 cUSDCMock",E],["Available to customer","5 cUSDCMock",E],["Claim status","Paid","Paid"]],
+];
 const next=["Review a High report","Review a Critical report","Add 10 cUSDCMock","Claim 40 cUSDCMock"];
 const fields = {
   Public:["Paid","Private","Private","Private","Private","Private"],
@@ -86,6 +94,9 @@ test("desktop navigation supports hover, keyboard and direct resource links",asy
   assert.match(await page.locator("main").innerText(),/Zama FHE/);
   assert.ok(await link(page.locator("main"),"Try the guided demo").isVisible());
   await page.getByRole("heading",{name:"Why lock an encrypted reward?"}).waitFor();
+  for (const question of ["Why not lock the maximum for every report?","Why FHE instead of a hash or a ZK proof?","Who controls the triager?"]) {
+    await page.getByRole("heading",{name:question,level:3}).waitFor();
+  }
 
   await researchers.hover();
   await link(nav,"My reports").hover();
@@ -287,16 +298,14 @@ for (const mobile of [false,true]) test((mobile?"mobile dark":"desktop light")+"
   await ready(page);
   for(let i=0;i<5;i++) {
     assert.equal(await button(page,stages[i]).getAttribute("aria-current"),"step");
-    const values=await page.locator("main dd").allTextContents();
-    assert.ok(values.includes(checks[i]));
+    const table=page.getByRole("table",{name:"Step "+(i+1)+" values"});
+    assert.deepEqual(await table.locator("thead th").allTextContents(),["Data","Test value","Public view"]);
+    assert.deepEqual(await table.locator("tbody tr").evaluateAll(list=>list.map(row=>
+      [...row.children].map(cell=>cell.textContent.trim()))),rows[i]);
+    if(i===1) await page.getByText(/attackers would also learn that a High bug is still open/).waitFor();
     if(i===2) {
-      assert.deepEqual(values,["40 cUSDCMock","35 cUSDCMock","Needs funds"]);
       await screenshot(page,"waiting-"+(mobile?"mobile":"desktop"));
       await accessible(page);
-    }
-    if(i===4) {
-      assert.deepEqual(values,["40 cUSDCMock","5 cUSDCMock","Paid"]);
-      await page.getByText("Available to customer",{exact:true}).waitFor();
     }
     await layout(page);
     if(i<4) await act(button(page,next[i]));
@@ -380,6 +389,35 @@ test("keyboard focus, anchor navigation, program catalog and BscScan destination
     await page.waitForURL(origin+"/programs");
     await page.getByText("No matching programs",{exact:true}).waitFor();
   }
+});
+
+test("anyone can check who may decrypt a real encrypted reward", async t=>{
+  const page=await open(t,320,true);
+  const replies=[
+    {json:{block:"200",states:["verified"]}},
+    {json:{block:"200",states:["verified","verified","mismatch","verified"]}},
+    {json:{block:"201",states:Array(4).fill("verified")}},
+  ];
+  let reads=0;
+  await page.route(access,route=>route.fulfill(replies[reads++]));
+  await page.goto(origin+"/demo");
+  await ready(page);
+  const section=page.getByRole("region",{name:"An encrypted reward on chain"});
+  assert.equal(reads,0);
+  await section.getByText(storedReward.handle,{exact:true}).waitFor();
+  assert.deepEqual(await section.getByRole("listitem").allTextContents(),
+    ["CustomerCan decrypt","ResearcherCan decrypt","TriagerCan’t decrypt","PublicCan’t decrypt"]);
+  await button(section,"Check permissions").tap();
+  await section.getByText(/Could not read BSC Testnet/).waitFor();
+  await button(section,"Retry check").tap();
+  await section.getByText(/doesn’t match the record/).waitFor();
+  await section.getByText("Doesn’t match",{exact:true}).waitFor();
+  await button(section,"Retry check").tap();
+  await section.getByText("All four permissions match at block 201.",{exact:true}).waitFor();
+  assert.equal(reads,3);
+  await layout(page);
+  await accessible(page);
+  await screenshot(page,"stored-reward-mobile");
 });
 
 test("live check is optional and can recover from missing and conflicting receipts", async t=>{

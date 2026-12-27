@@ -77,10 +77,29 @@ export function clientNetwork(req: NextRequest, origin: string) {
     throw new Error(local ? "Set CIPHERBOUNTY_BIND to a loopback address, or CIPHERBOUNTY_ORIGIN for other callers" :
       "Set CIPHERBOUNTY_CLIENT_IP_HEADER to the client address header of the hosting proxy");
   }
+  return forwardedNetwork(req, header);
+}
+
+function forwardedNetwork(req: NextRequest, header: string) {
   // Earlier entries in a forwarded list come from the caller and can be made up.
   const client = network(req.headers.get(header)?.split(",").at(-1)?.trim() ?? "");
   if (!client) throw new Error("CIPHERBOUNTY_CLIENT_IP_HEADER does not contain an address");
   return digest(client);
+}
+
+const readLimit = 300, readWindow = 60_000;
+const reads = { since: 0, counts: new Map<string, number>() };
+
+/** Counted in memory, so a flood of anonymous reads adds no database writes. */
+export function limitReads(req: NextRequest, now = Date.now()) {
+  const header = process.env.CIPHERBOUNTY_CLIENT_IP_HEADER;
+  // Only a loopback server may run without this header. Sign-in enforces that.
+  if (!header) return;
+  const client = forwardedNetwork(req, header);
+  if (now - reads.since >= readWindow) { reads.counts.clear(); reads.since = now; }
+  const count = (reads.counts.get(client) ?? 0) + 1;
+  reads.counts.set(client, count);
+  if (count > readLimit) throw new Problem(429, "Too many requests. Wait a minute and try again.");
 }
 
 export function originFor(req: NextRequest) {

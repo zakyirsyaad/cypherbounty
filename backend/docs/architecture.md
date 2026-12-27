@@ -106,7 +106,7 @@ sequenceDiagram
 | Rekomendasi (V1, V2) | Triager pengirim dan sponsor | Severity, nominal saran, dan alasan terenkripsi. Saran tidak otomatis memindahkan dana. |
 | Ringkasan bug (V3) | Triager pengirim dan sponsor | Satu pesan per penugasan, hanya untuk laporan `Accepted`. Antarmuka menunggu tingkat keparahan dikirim lebih dulu, kecuali persetujuan researcher kedaluwarsa atau jendela review berakhir. Server dan kontrak tidak memaksakan urutan ini. |
 | Tabel reward (V3) | Sponsor | Minimum per tingkat dan batas atas bersifat publik. |
-| Tingkat keparahan final (V3) | Triager yang mengirim | Tidak ada izin dekripsi untuk pihak lain. Sponsor bisa menyimpulkannya dari nominal, kecuali dua tingkat memakai reward yang sama. |
+| Tingkat keparahan final (V3) | Tidak ada | Kontrak tidak memberi izin dekripsi kepada siapa pun, termasuk triager. Triager tahu apa yang ia kirim. Researcher tidak bisa memeriksanya. Sponsor bisa menyimpulkannya dari nominal, kecuali dua tingkat memakai reward yang sama. |
 | Bukti GitHub | Pihak pada laporan | URL PR publik, SHA dan waktu merge disimpan sebagai metadata. Verifikasi merge tidak memastikan perbaikan benar. |
 | Draf disclosure | Researcher dan sponsor | API menyimpan ciphertext, nomor versi, digest dengan salt acak di dalam pesan, dan persetujuan wallet. |
 | Ringkasan terbit | Pengunjung program | Endpoint publik hanya mengirim teks dan waktu. Teks asli yang disetujui dikirim saat aksi terbit. |
@@ -127,5 +127,7 @@ Aplikasi memeriksa binding pesan terhadap escrow, laporan, pengirim, penerima da
 ## Riwayat terkonfirmasi
 
 `npm run web:index` dapat dijalankan ulang. [Indexer](../server/indexer.ts) memproses maksimal 4.500 blok per rentang dan menyimpan posisi serta hash blok terakhir. Kunci event berupa chain, hash transaksi dan indeks log. Hanya event finalisasi klaim sukses yang menghasilkan referensi pembayaran. Bila hash checkpoint berganti, proyeksi publik untuk program tersebut dibangun ulang. Data laporan dan kunci tidak ditulis oleh indexer.
+
+Status publik satu program memerlukan sekitar sepuluh panggilan RPC, jadi server membaginya ke semua pengunjung selama lima detik ([status.ts](../server/status.ts)). Sebelum dan sesudah transaksi, aplikasi membaca status dengan header sesi. Pembacaan itu selalu baru dan memperbarui salinannya. Setiap POST untuk program tersebut menghapus salinan status dan sinkronisasi aktivitas. Rute privat tidak memakai salinan ini dan memeriksa sesi sebelum membaca chain.
 
 Aplikasi memproses satu rentang tambahan saat riwayat dibuka. Ketika RPC arsip tidak tersedia, halaman pertama menggabungkan hasil tersimpan dan receipt yang dapat diverifikasi lalu memberi tanda bahwa data belum lengkap. Gunakan [daftar RPC BNB Chain](https://docs.bnbchain.org/bnb-smart-chain/developers/json_rpc/json-rpc-endpoint/) untuk memilih endpoint yang menyimpan log historis. Status pembayaran di UI selalu diperiksa lewat kontrak.

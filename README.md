@@ -8,6 +8,8 @@ The [V3 escrow](backend/contracts/src/ProgramEscrowV3.sol) computes the reward f
 
 Before the first report, the contract also proves that every reward meets its public minimum and that the balance covers one Critical reward. A separate OpenPGP envelope protects the technical report, which the customer can't open. Once the severity is set, the triager can send the customer an encrypted summary of the bug.
 
+A plain token could lock the maximum for every report and hide the severity that way. Each open report would then tie up the maximum, and the final payout would be public. A zero-knowledge proof would need someone who knows both the reward table and the severity. With FHE the contract combines the two itself, so the triager never sees an amount and the customer doesn't have to come online. The judge guide covers [these alternatives and what FHE costs](frontend/docs/judges.md#why-not-something-simpler).
+
 New programs use V3. On 27 December 2026 [one V3 program](https://testnet.bscscan.com/address/0xa840917B42093bD7b523f42420f3d29A1Ba5Cb7E) ran on BSC Testnet from deployment to [a paid award](https://testnet.bscscan.com/tx/0x82ff5f0ec0f1afc33b43d6bbc37dd98390ad6a826d9316b17b4824b1fb8d51ad). [A second one](https://testnet.bscscan.com/address/0x42501b9FFD94887EF58659C356bB1f3edBA8Fc10) kept a Critical reward waiting until the customer added funds, paid it in full and refunded the rest. [A third](https://testnet.bscscan.com/address/0xc62C1e5Fd314F804B7F11f3efFf32cd1c2c9f9CF) ran through this web app, with a script clicking for each role. It paid two reports under different triagers and stays open. Check all three with `npm run testnet:verify:v3`. The table below also covers V1 and V2, where the customer enters each reward and the contract checks it against the encrypted balance.
 
 **BSC Testnet only, chain 97.** V1, V2 and V3 contracts are deployed with cUSDCMock. The web app and PostgreSQL run locally. Use synthetic reports, disposable test accounts and test tokens only. The contracts have not been independently audited.
@@ -48,11 +50,11 @@ npm run web:start
 ```
 
 1. Open [the overview](http://127.0.0.1:3097/) and compare Public, Customer, Triager and Researcher access to one sample payout.
-2. Choose **[Try the guided demo](http://127.0.0.1:3097/demo)** to follow two V3 rewards. The second one is larger than the balance, waits for a top-up, then pays in full.
+2. Choose **[Try the guided demo](http://127.0.0.1:3097/demo)** to follow two V3 rewards. The second one is larger than the balance, waits for a top-up, then pays in full. Each step shows the test values next to what the public sees. Below the replay, **Check permissions** reads from BSC Testnet who may decrypt a real encrypted reward.
 3. Try [the privacy playground](http://127.0.0.1:3097/demo/playground). Set the severity to **Critical** and the balance to **35**, then switch between **Customer** and **Public**. All twelve results come from local V3 contract tests. The table below them shows who could decrypt each private value.
 4. Open [testnet receipts](http://127.0.0.1:3097/demo#receipts) and choose **Verify receipts**. Each row links to BscScan even if an RPC is unavailable.
 
-Choose **Explore bounties** to see the program directory. If the registry is unavailable, it shows read-only snapshots of Browser, Sandbox, Lab and Relay. Search the saved scope, inspect the rules and open a payout on BscScan. Start the full app to compare reward limits, filter by escrow version or submit a report.
+Choose **Explore bounties** to see the program directory. If the registry is unavailable, it shows read-only snapshots of Browser, Sandbox, Lab and Relay. Search the saved scope, inspect the rules and open a payout on BscScan. Start the full app to compare reward limits or filter by escrow version. Submitting a report also needs a program whose triager key is registered and approved in your database, such as one you create yourself.
 
 ![CipherBounty overview and the public view of a V3 test payout](frontend/docs/images/overview.png)
 

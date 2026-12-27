@@ -10,6 +10,7 @@ export function RewardTerms({ project, proven }: { project: Project; proven?: bo
       {" "}{severities.map((severity, i) => severity + " " + project.minimums![i]).join(", ")} cUSDCMock.</p>
     <p className="subtle">Acceptance alone locks nothing. The contract tries to lock your reward when the triager sets the severity,
       up to {days(project.settlement)} after intake closes. If the balance is short, the reward waits for the customer to add funds.</p>
+    <p className="subtle">The customer chose the triager and could own that wallet. The contract can’t check this.</p>
     {proven === false && <p role="status">The last proof of funds is out of date, so the balance may not cover a new
       reward right now. You can still submit.</p>}
   </div>;

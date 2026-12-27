@@ -44,6 +44,21 @@ export default function Home() {
         <p>A researcher who converts a payout to the ordinary token makes the amount public. With a public table,
           that amount would give away the exact severity. The public only sees a minimum for each severity and one maximum.</p>
       </div>
+      <div>
+        <h3>Why not lock the maximum for every report?</h3>
+        <p>That would hide the severity too, but each open report would tie up the maximum, and an ordinary token would
+          still publish the final payout. This contract locks only the reward that is due.</p>
+      </div>
+      <div>
+        <h3>Why FHE instead of a hash or a ZK proof?</h3>
+        <p>A contract can’t calculate with a hash. A ZK proof needs someone who knows both the reward table and the severity.
+          With FHE the contract combines them itself, so the triager sees no amounts and the customer can stay offline.</p>
+      </div>
+      <div>
+        <h3>Who controls the triager?</h3>
+        <p>The customer picks the triager and could own that wallet. The contract can’t detect it,
+          so check who reviews the reports before you submit one.</p>
+      </div>
     </section>
   </div>;
 }

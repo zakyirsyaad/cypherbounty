@@ -20,11 +20,20 @@ New programs use [V3](../../backend/contracts/src/ProgramEscrowV3.sol), where th
 
 On 27 December 2026 [one V3 program](../../backend/docs/testnet.md#cipherbounty-severity-v3) ran on BSC Testnet. Zama's coprocessor accepted the encrypted opening and severity, and the award is paid. `npm run testnet:verify:v3` checks it without a wallet. A [second program](../../backend/docs/testnet.md#cipherbounty-shortfall-v3) had two awards pending at once. The Critical reward stayed whole and waited for a top-up, then both awards were paid and the rest was refunded. A [third program](../../backend/docs/testnet.md#cipherbounty-browser-v3) ran through this web app, with a script clicking for each role: one researcher filed two reports, the triager was replaced between them, and both rewards were paid. Each role signed with its own wallet. `npm run test:web:v3` drives three browser sessions through one program with a simulated chain and SDK, and [47 contract tests](../../backend/contracts/test/ProgramEscrowV3.t.sol) cover exact limits, out-of-order results and conservation of funds.
 
-A triager's decision moves money directly in V3. A dishonest triager can spend the deposit, up to the ceiling per report. The customer limits this through the deposit size and by replacing the triager. The contract can't tell whether the customer also controls the triager wallet, so researchers still have to judge who reviews their reports.
+A triager's decision moves money directly in V3. A dishonest triager can spend the deposit, up to the ceiling per report. The customer limits this through the deposit size and by replacing the triager. The contract can't tell whether the customer also controls the triager wallet, so researchers still have to judge who reviews their reports. The homepage and the reward consent say so. A researcher also can't check which severity the triager sent, because no wallet can decrypt it. They only see the amount.
 
 The customer can't open the technical report. After setting the severity, the triager can send them one [encrypted summary](../../backend/shared/correspondence.ts) per assignment that says what to fix. The app waits for the severity so that the contract picks the reward first. It stops waiting when the researcher's consent expires or the review window ends, and it warns the triager if the reward can still be locked but isn't yet. Only the interface keeps this order. The server and the contract don't enforce it. The three testnet programs ran before this feature existed, so only local tests cover it.
 
 A locked reward can't be cancelled and stays payable after the program closes. A waiting reward is weaker. The customer can close intake, wait for the review window to end and withdraw the balance without paying it. After a triager change, only the customer or the new triager can retry an older waiting reward, so a customer who controls both wallets can leave it unpaid even with enough balance. While a reward waits, the program's proof of funds stays out of date. Changing any of this needs a new contract version.
+
+## Why not something simpler?
+
+- **Pay after the fix.** The researcher has to trust the customer to pay for a bug they already know about.
+- **Lock the public maximum for every report and settle later.** This hides the severity before the fix without FHE. It ties up the maximum for every open report, so the same deposit covers fewer reports, and an ordinary token publishes the final payout. V3 locks only the reward that is due. In exchange, a balance that is too low shows up as `NeedsFunds`.
+- **Commit to a hash.** A hash hides a number, but the contract can't select a reward from it or compare it with the balance. Someone has to reveal the number first.
+- **Prove it with zero knowledge.** The prover has to know the reward table, the balance and the severity. Either the triager learns the amounts, or the customer has to come online for each report and could stall it. In V3 the contract combines secrets from two wallets, and the triager never learns the amounts.
+
+FHE has its own costs. Every operation that locks or moves funds, and every proof of funds, needs a second transaction with a signed result. Privacy and progress depend on Zama's coprocessor and key management service. The customer can also work out the severity from the amount.
 
 ## How V2 checks a reward
 
@@ -37,11 +46,12 @@ The guided demo and the playground replay a local V3 contract test with syntheti
 Follow the [local setup](../../README.md#run-the-guided-demo). No login, test funds or report keys are needed. If you are reading on GitHub without the app, the links in the [evidence table](../../README.md#review-without-a-wallet) open the relevant transactions.
 
 1. On the [overview](http://127.0.0.1:3097/#privacy), switch from **Public** to **Customer**, **Triager**, then **Researcher**. Compare access to the first Browser V3 payout. The report was synthetic and the values are disclosed for this page. Switching roles does not log in as any wallet.
-2. In the [guided demo](http://127.0.0.1:3097/demo), start with the opening. The customer has encrypted four rewards and a deposit of 50. The contract opened the program because each reward meets its public minimum and 50 covers one Critical reward of 40.
+2. In the [guided demo](http://127.0.0.1:3097/demo), start with the opening. The customer has encrypted four rewards and a deposit of 50. The contract opened the program because each reward meets its public minimum and 50 covers one Critical reward of 40. In every step, the last column shows what the public sees.
 3. Choose **Review a High report**. The triager sends only an encrypted severity. The contract picks 15 and locks it, which leaves 35. The customer entered no amount.
 4. Choose **Review a Critical report**. The reward is 40 and only 35 is left. The contract locks nothing, keeps the full 40 on record and marks the award as `NeedsFunds`. A claim at this point fails. An observer can infer that the reward is above the balance.
 5. Choose **Add 10 cUSDCMock** and **Claim 40 cUSDCMock**. The same amount is locked and paid, so the low balance did not reduce the reward. The contract checks the actual transfer before reporting `Paid`.
-6. Open [testnet receipts](http://127.0.0.1:3097/demo#receipts) and select **Verify receipts**. Twelve links cover two V3 programs and Relay V2. Each hash opens BscScan. Check the escrow's `Finalized` event. A transaction can succeed at the EVM level and record an unsuccessful business outcome.
+6. Under **An encrypted reward on chain**, choose **Check permissions**. The server reads one paid Browser V3 reward and Zama's access control contract on BSC Testnet. The customer and the researcher may decrypt that amount. The triager may not, and it isn't marked for public decryption. No wallet is needed, and nothing is decrypted.
+7. Open [testnet receipts](http://127.0.0.1:3097/demo#receipts) and select **Verify receipts**. Twelve links cover two V3 programs and Relay V2. Each hash opens BscScan. Check the escrow's `Finalized` event. A transaction can succeed at the EVM level and record an unsuccessful business outcome.
 
 ![Local V3 replay in which a Critical reward waits for funds](images/v3-replay.png)
 
@@ -81,7 +91,7 @@ The browser's signed consent and award ID enter a single [V2 execution in Foundr
 | [One V2 award](../tests/v2-integration.test.mjs) | `npm run test:web:v2` | Matches the three browser roles to the same Solidity execution through revision, payout and publication. |
 | [Timing results](../../backend/docs/benchmarks.md) | `npm run benchmark` | Measures contention and local recovery. The optional live run separately times SDK preparation and reads existing Relay blocks. |
 
-The [browser verifier](../../backend/server/demo.ts) checks a fixed list of transaction hashes, chain ID, confirmation depth, block hashes, escrow addresses, operation, award references and outcomes. Missing RPC data stays unavailable. A different result is flagged as a mismatch. It does not obtain private balances or rerun decryption. The guided demo is a local simulation. Shortfall V3 shows the same waiting reward on BSC Testnet.
+The [browser verifier](../../backend/server/demo.ts) checks a fixed list of transaction hashes, chain ID, confirmation depth, block hashes, escrow addresses, operation, award references and outcomes. Missing RPC data stays unavailable. A different result is flagged as a mismatch. It does not obtain private balances or rerun decryption. The permission check compares the stored reference and four access rules with the [recorded values](../../backend/shared/demo.ts). The guided demo is a local simulation. Shortfall V3 shows the same waiting reward on BSC Testnet.
 
 ## Decryption permissions
 
@@ -106,9 +116,9 @@ The [browser verifier](../../backend/server/demo.ts) checks a fixed list of tran
 Encrypted amounts can still be narrowed down from public facts:
 
 - **Wrapped minus unwrapped.** If the customer wraps tokens only for one program and unwraps the refund, the difference is the total paid. With one award, that is the exact reward. A researcher who unwraps a single reward publishes its amount, and the public minimums then rule out every severity whose minimum is higher.
-- **Equal amounts.** A customer who deposits exactly what they wrapped publishes the balance. The app asks them to wrap more than they deposit.
+- **Equal amounts.** A customer who deposits exactly what they wrapped publishes the balance. The app asks them to wrap more than they deposit. The three V3 testnet programs ignored that advice: their scripts deposited everything they wrapped, so an observer can guess those balances.
 - **Needs funds.** The reward is larger than the balance. Two different results at the same balance also show which award has the higher severity. If the reward locks after a top-up of a known size, it lies between the old balance and the new one.
-- **Proof of funds.** A proof that passes means that the rewards locked so far add up to no more than the deposits minus one Critical reward. If the public wraps show that the deposits are below twice the Critical minimum, a proof that passes after one locked reward shows that the finding wasn't Critical. A deposit of at least twice that minimum avoids this certainty.
+- **Proof of funds.** A proof that passes means that the rewards locked so far add up to no more than the deposits minus one Critical reward. If the public wraps show that the deposits are below twice the Critical minimum, a proof that passes after one locked reward shows that the finding wasn't Critical. A deposit of at least twice that minimum avoids this certainty. A proof that fails publishes the opposite: the balance is below one Critical reward.
 - **Authorization.** `AwardAuthorized` shows that a valid finding exists and which wallet reported it, possibly before the fix ships.
 
 ## Try a new program
