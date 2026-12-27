@@ -128,7 +128,7 @@ function BugSummary({ target,...props }: Props & { target?: KeyRecord; send: Sen
   if (timing === "wait") return <p>After you set the severity, you can send the customer a bug summary.</p>;
   if (!target) return <p>The customer needs to create a key in Reviews before you can send a bug summary.</p>;
   return <Compose {...props} kind="brief" target={target} warning={timing === "early" ?
-    "The reward isn’t locked yet. If you send this now, the customer learns about the bug first." : undefined}/>;
+    "The reward isn’t locked, and it may never be. If you send this now, the customer learns about the bug first." : undefined}/>;
 }
 
 export function Handoff({session,report,secret,clear}: Props & {clear:Content}) {

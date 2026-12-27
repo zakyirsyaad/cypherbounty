@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { LockKeyhole } from "lucide-react";
 import { chain } from "@shared/network";
 import { automatic, escrowAt, fundsBusy, severities, token, tokenAbi, type PerSeverity } from "@shared/program";
-import { checkOpening } from "@/lib/opening";
+import { checkOpening, wrapHint } from "@/lib/opening";
 import { withZama, withZamaV3 } from "@/lib/transactions";
 import { CopyAddress, Dialog, Retry } from "./common";
 import { PrepareTokens } from "./escrow-tools";
@@ -66,7 +66,7 @@ export function Funding() {
           <h2>{opening ? "Open the program" : "Add funds"}</h2>
           <p>You’ll need tBNB for gas. Each step requires a separate wallet confirmation.</p>
           <PrepareTokens onWrapped={setWrapped}/>
-          {wrapped && <p className="hint" role="status">Everyone can see that you wrapped {wrapped} cUSDCMock. Deposit less to keep the program balance private.</p>}
+          {wrapped && <p className="hint" role="status">{wrapHint(wrapped, opening)}</p>}
         </> : finalizing ? <>
           <h2>{request === "Opening" ? "Finish opening" : "Finish your deposit"}</h2>
           <p>The escrow received your request. Finalize the result once the proof is ready. You can revoke access now.</p>

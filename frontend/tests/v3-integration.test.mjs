@@ -158,7 +158,7 @@ test("a V3 program opens with proven rewards, waits for funds, and pays without 
     await owner.getByText(/hasn’t sent a bug summary yet/).waitFor();
     await button(reviewer,"Sync review").click();
     await button(reviewer,"Write bug summary").click();
-    await reviewer.getByText(/reward isn’t locked yet/).waitFor();
+    await reviewer.getByText(/reward isn’t locked, and it may never be/).waitFor();
     await reviewer.getByLabel("Bug summary for customer").fill(summary);
     await screenshot(reviewer,"v3-summary-editor");
     await button(reviewer,"Send summary").click();
