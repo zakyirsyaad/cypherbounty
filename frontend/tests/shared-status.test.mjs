@@ -105,9 +105,25 @@ test("visitors share a program's status, and people who act on it never see an o
   await activity();
   assert.ok(logs.calls.logs > synced, "activity is read again after a confirmed transaction");
 
+  // A failed sync still shows what is stored, and the operator can see why it is incomplete.
+  const lines = [];
+  const quiet = t.mock.method(console, "error", line => lines.push(JSON.parse(line)));
+  await db.query("ALTER TABLE index_checkpoints RENAME TO moved");
+  await post();
+  const degraded = await send(GET, ["programs", vault, "activity"]);
+  assert.deepEqual([degraded.status, degraded.headers.get("X-CB-Activity-Partial")], [200, "1"]);
+  assert.deepEqual(lines.map(({ task, code }) => [task, code]), [["index activity", "42P01"]]);
+  await db.query("ALTER TABLE moved RENAME TO index_checkpoints");
+  quiet.mock.restore();
+
   const flood = [];
   for (let i = 0; i < 301; i++) flood.push((await send(GET, ["programs", vault, "program"], { "x-real-ip": "198.51.100.9" })).status);
   assert.deepEqual([flood.indexOf(429), flood.at(-1)], [300, 429]);
   assert.equal((await send(GET, ["programs"], { "x-real-ip": "198.51.100.9" })).status, 429);
+  // Signed-in reads and writes count too. A blocked request never reaches the session table.
+  for (const [handler, options] of [[GET], [POST, { method: "POST", body: "{}" }]]) {
+    const path = ["programs", vault, handler === GET ? "reports" : "receipts"];
+    assert.equal((await send(handler, path, { ...session, origin, "x-real-ip": "198.51.100.9" }, options)).status, 429);
+  }
   assert.equal(await status(), current);
 });

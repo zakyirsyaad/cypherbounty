@@ -50,7 +50,7 @@ npm run web:start
 ```
 
 1. Open [the overview](http://127.0.0.1:3097/) and compare Public, Customer, Triager and Researcher access to one sample payout.
-2. Choose **[Try the guided demo](http://127.0.0.1:3097/demo)** to follow two V3 rewards. The second one is larger than the balance, waits for a top-up, then pays in full. Each step shows the test values next to what the public sees. Below the replay, **Check permissions** reads from BSC Testnet who may decrypt a real encrypted reward.
+2. Choose **[Try the guided demo](http://127.0.0.1:3097/demo)** to follow two V3 rewards. The second one is larger than the balance, waits for a top-up, then pays in full. **Finalize** shows why each payment step takes two transactions. Each step shows the test values next to what the public sees. Below the replay, **Check permissions** reads from BSC Testnet who may decrypt a real encrypted reward.
 3. Try [the privacy playground](http://127.0.0.1:3097/demo/playground). Set the severity to **Critical** and the balance to **35**, then switch between **Customer** and **Public**. All twelve results come from local V3 contract tests. The table below them shows who could decrypt each private value.
 4. Open [testnet receipts](http://127.0.0.1:3097/demo#receipts) and choose **Verify receipts**. Each row links to BscScan even if an RPC is unavailable.
 
@@ -103,6 +103,6 @@ Install [Foundry](https://getfoundry.sh/introduction/installation/) with Forge 1
 | `npm run test:web:bootstrap` | Rebuild public history twice in a fresh database using RPC |
 | `npm run test:fork && npm run test:relayer` | Local testnet fork, wrapper compatibility and a fresh SDK input proof |
 
-The tests above do not broadcast transactions. See [CI](.github/workflows/ci.yml) for the automated subset. The [judge guide](frontend/docs/judges.md) covers decryption permissions, how to reproduce each proof and limitations. Additional implementation notes in Indonesian cover [architecture](backend/docs/architecture.md), [contract operations](backend/docs/contracts.md), [the browser workflow](frontend/docs/web.md) and [recovery](backend/docs/operations.md).
+The tests above do not broadcast transactions. See [CI](.github/workflows/ci.yml) for the automated subset. The [judge guide](frontend/docs/judges.md) covers decryption permissions, how to reproduce each proof and limitations. Additional implementation notes cover [architecture](backend/docs/architecture.md), [contract operations](backend/docs/contracts.md), [the browser workflow](frontend/docs/web.md) and [recovery](backend/docs/operations.md).
 
 [Security](SECURITY.md) · [Component origins and third-party notices](THIRD_PARTY_NOTICES.md)

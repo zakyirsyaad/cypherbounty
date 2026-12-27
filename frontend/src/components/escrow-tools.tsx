@@ -136,7 +136,8 @@ export function Reputation({ id }: { id: Hex }) {
     <button className="btn secondary" disabled={busy || programBusy(program,session.project)} onClick={()=>setShow(true)}>Add to private reputation</button>
     {show && <Dialog title="Count this payout?" close={()=>setShow(false)}>
       <p>Reward <code>{short(id)}</code> will count once toward your encrypted earnings for this program.
-        Your wallet and participation are public. Only your wallet can reveal the total.</p>
+        Your wallet and participation are public. Only your wallet can decrypt the total, but the customer can read
+        each payout and add them up.</p>
       <p>This choice is permanent. It has no effect on your payment.</p>
       <button className="btn" disabled={busy || programBusy(program,session.project)} onClick={()=>{
         setShow(false);

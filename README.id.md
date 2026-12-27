@@ -25,7 +25,7 @@ Pasang dependensi satu kali dan jalankan perintah npm dari root repo. Skrip kont
 
 ## Coba dari komputer sendiri
 
-Untuk melihat [beranda](http://127.0.0.1:3097/) dan [guided demo](http://127.0.0.1:3097/demo), cukup jalankan instalasi npm, `npm run web:build` dan `npm run web:start`. Kedua halaman ini bisa dibuka tanpa wallet maupun PostgreSQL. Pilih peran untuk membandingkan akses, lalu ikuti dua reward V3 di guided demo. Reward kedua lebih besar dari saldo, menunggu tambahan dana, lalu dibayar penuh. Tombol **Verify receipts** memeriksa dua belas transaksi publik dari dua program V3 dan Relay V2.
+Untuk melihat [beranda](http://127.0.0.1:3097/) dan [guided demo](http://127.0.0.1:3097/demo), cukup jalankan instalasi npm, `npm run web:build` dan `npm run web:start`. Kedua halaman ini bisa dibuka tanpa wallet maupun PostgreSQL. Pilih peran untuk membandingkan akses, lalu ikuti dua reward V3 di guided demo. Reward kedua lebih besar dari saldo, menunggu tambahan dana, lalu dibayar penuh. Langkah **Finalize** menunjukkan mengapa tiap tahap pembayaran memerlukan dua transaksi. Tombol **Verify receipts** memeriksa dua belas transaksi publik dari dua program V3 dan Relay V2.
 
 Di [Privacy playground](http://127.0.0.1:3097/demo/playground), pilih tingkat keparahan **Critical** dan saldo **35**, lalu lihat apa yang dilakukan kontrak. Kedua belas hasilnya direkam dari pengujian kontrak V3 lokal. Ganti peran untuk melihat apa yang boleh dibaca tiap pihak. Tabel di bawahnya menampilkan hasil uji dekripsi terpisah.
 
@@ -48,7 +48,7 @@ npm run web:start
 
 Buka [Programs](http://127.0.0.1:3097/programs) dan pilih [Relay](http://127.0.0.1:3097/programs/0x95eac5E045B0131B9e2ae81D82e2EE1A04dA22AB) → **Onchain activity**. Alur ini hanya membaca testnet dan tidak memerlukan wallet. Perintah `seed` memeriksa deployment lalu memasukkan metadata dan bukti publik. Kunci pengguna, laporan dan ringkasan lokal tidak ikut tersalin.
 
-Di beranda, pilih **Log in**, lalu [pilih peran](frontend/docs/web.md#masuk-sesuai-peran). **Researcher** mengirim laporan dan mengeklaim reward, **Customer** membuat dan mendanai program, dan **Triager** meninjau laporan yang ditugaskan kepadanya. Setelah memilih peran, hubungkan wallet dan konfirmasi pesan login.
+Di beranda, pilih **Log in**, lalu [pilih peran](frontend/docs/web.md#log-in-by-role). **Researcher** mengirim laporan dan mengeklaim reward, **Customer** membuat dan mendanai program, dan **Triager** meninjau laporan yang ditugaskan kepadanya. Setelah memilih peran, hubungkan wallet dan konfirmasi pesan login.
 
 Menu **My work** mengikuti peran aktif. Pilih **Choose another role** untuk berganti peran dengan wallet yang sama. Hanya sesi Customer yang dapat mendaftarkan program baru. Untuk mengelola program yang sudah ada, gunakan wallet yang terdaftar di escrow.
 

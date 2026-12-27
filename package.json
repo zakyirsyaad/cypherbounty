@@ -90,7 +90,7 @@
     "test:web:payment": "tsx --tsconfig frontend/tsconfig.json --test --test-name-pattern='pending reservation|reward progress|author can renew' frontend/tests/workflows.test.mjs",
     "test:web:guide": "tsx --tsconfig frontend/tsconfig.json --test frontend/tests/guide.test.mjs",
     "test:recovery": "tsx --tsconfig frontend/tsconfig.json --test frontend/tests/lifecycle.test.mjs && npm run test:client && npm run forge:setup && cd backend && forge test --offline --match-test test_ClaimSurvivesDelayedProofAndCanBeFinalizedOnlyOnce",
-    "test:web:db": "tsx --tsconfig frontend/tsconfig.json --test frontend/tests/storage.test.mjs frontend/tests/lifecycle.test.mjs frontend/tests/brief.test.mjs frontend/tests/shared-status.test.mjs frontend/tests/indexer.test.mjs frontend/tests/retention.test.mjs frontend/tests/service.test.mjs",
+    "test:web:db": "tsx --tsconfig frontend/tsconfig.json --test frontend/tests/storage.test.mjs frontend/tests/lifecycle.test.mjs frontend/tests/brief.test.mjs frontend/tests/shared-status.test.mjs frontend/tests/intake.test.mjs frontend/tests/indexer.test.mjs frontend/tests/retention.test.mjs frontend/tests/service.test.mjs",
     "test:web:lab": "tsx --tsconfig frontend/tsconfig.json --test frontend/tests/lab.test.mjs",
     "test:web:release": "tsx --tsconfig frontend/tsconfig.json --test --test-concurrency=1 frontend/tests/release.test.mjs frontend/tests/assignment-change.test.mjs",
     "test:web:bootstrap": "tsx --tsconfig frontend/tsconfig.json --test frontend/tests/bootstrap.test.mjs",

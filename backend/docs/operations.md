@@ -1,66 +1,95 @@
-# Operasional demo lokal
+# Operating the demo
 
-[Panduan pemulihan dan kesiapan mainnet](readiness.md) memuat skenario gangguan, batas verifikasi, dan kriteria sebelum penggunaan dana riil. `npm run test:recovery` menguji pemulihan database sintetis, percobaan ulang saat relayer pulih, dan finalisasi tertunda tanpa mengirim transaksi.
+The [recovery and mainnet readiness guide](readiness.md) covers failure scenarios, the limits of verification and the criteria before anyone uses real funds. `npm run test:recovery` tests restoring a synthetic database, retrying once the relayer recovers, and a delayed finalization. It sends no transactions.
 
-## Lingkungan
+## Environment
 
-- Jalankan aplikasi dari root. `npm run web:db` menyiapkan cluster privat dan menerapkan migrasi tanpa menghapus laporan. `npm run web:db:stop` menghentikan cluster itu. Untuk menyalakannya lagi jalankan `npm run web:db`.
-- Pengaturan bawaan memakai `127.0.0.1:3097` serta socket PostgreSQL lokal dengan autentikasi peer. `CIPHERBOUNTY_DATABASE_URL` mengganti target migrasi dan koneksi web. Pastikan variabel tersebut kosong untuk tes database terisolasi dan perintah retensi. `CIPHERBOUNTY_ORIGIN` mengikat sesi ke satu origin. Isi saat menjalankan aplikasi di alamat selain `127.0.0.1:3097` atau `localhost:3097`.
-- `CIPHERBOUNTY_LOG_RPC` hanya mengganti penyedia log historis untuk indexer. Gunakan sumber chain 97 yang dapat membaca rentang blok historis serta hash blok. Jangan merekam URL yang memuat kredensial.
-- `npm run web:build` menyalin worker dari paket SDK lokal lalu membuat build produksi. Gunakan `npm run web:start` setelah build. Jika mengubah source, hentikan server sebelum membangun ulang. `npm run web:dev` dapat digunakan selama pengembangan.
-- Tes menggunakan Chrome. Pilih `PLAYWRIGHT_CHANNEL=chromium` bila Chromium Playwright sudah terpasang. `CB_SCREENSHOTS` dapat menunjuk direktori privat di luar repo. Hindari menyimpan tangkapan layar passphrase, signature, laporan atau saldo privat saat membuat bukti publik.
+- Run the app from the root. `npm run web:db` prepares a private cluster and applies the migrations without deleting reports. `npm run web:db:stop` stops that cluster. Run `npm run web:db` to start it again.
+- The defaults are `127.0.0.1:3097` and a local PostgreSQL socket with peer authentication. `CIPHERBOUNTY_DATABASE_URL` changes the target of the migrations and the web connection. Leave it empty for the isolated database tests and the retention command. `CIPHERBOUNTY_ORIGIN` binds sessions to one origin. Set it when the app runs at an address other than `127.0.0.1:3097` or `localhost:3097`.
+- `CIPHERBOUNTY_LOG_RPC` changes only the historical log provider for the indexer. Use a chain 97 source that can read historical block ranges and block hashes. Don't record a URL that contains credentials.
+- `npm run web:build` copies the worker from the local SDK package and makes a production build. Run `npm run web:start` after it. If you change the source, stop the server before you rebuild. Use `npm run web:dev` during development.
+- The tests use Chrome. Set `PLAYWRIGHT_CHANNEL=chromium` if Playwright's Chromium is installed. `CB_SCREENSHOTS` can point to a private directory outside the repository. Don't keep screenshots of passphrases, signatures, reports or private balances when you make public evidence.
 
-## Menjalankan di server
+## Run it on a server
 
-Aplikasi belum di-hosting. Bagian ini menjelaskan pengaturan yang dibutuhkan bila demo dijalankan di balik proxy HTTPS.
+The app isn't hosted yet. This section lists the settings the demo needs behind an HTTPS proxy.
 
-| Variabel | Isi |
+| Variable | Value |
 | --- | --- |
-| `CIPHERBOUNTY_ORIGIN` | Origin publik lengkap, misalnya `https://demo.example`. Cookie sesi menjadi `Secure` dan permintaan dari host lain ditolak. |
-| `CIPHERBOUNTY_CLIENT_IP_HEADER` | Header yang diisi proxy dengan alamat pengunjung, misalnya `x-forwarded-for`. Wajib jika origin bukan localhost. Server memakai alamat terakhir di header itu, jadi proxy harus menambahkan atau menggantinya di setiap permintaan, dan aplikasi tidak boleh bisa diakses tanpa lewat proxy. Jika tidak, pengunjung bisa mengisi header itu sendiri dan melewati batas login serta batas pembacaan API. Tanpa pengaturan ini login mengembalikan 503. Jika sudah diatur tetapi permintaan datang tanpa header itu, login dan semua pembacaan API publik mengembalikan 503, jadi arahkan pemeriksaan kesehatan lewat proxy atau ke halaman biasa. |
-| `CIPHERBOUNTY_BIND`, `PORT` | Alamat dan port untuk `npm run web:start`. Bawaannya `127.0.0.1` dan `3097`. Jika alamatnya bukan loopback, isi juga `CIPHERBOUNTY_ORIGIN`. Tanpa itu login mengembalikan 503. Hal yang sama terjadi jika `next` dijalankan langsung tanpa `CIPHERBOUNTY_BIND`, karena Next mendengarkan di semua alamat. |
-| `CIPHERBOUNTY_DATABASE_URL` | Koneksi PostgreSQL. Jalankan migrasi lewat `npm run web:db` dengan variabel yang sama. Jangan isi saat menjalankan tes. |
-| `CIPHERBOUNTY_RPC` | RPC chain 97 untuk status, peran, receipt dan pemeriksaan demo di server. Indexer aktivitas memakai `CIPHERBOUNTY_LOG_RPC`. Dua RPC publik menjadi cadangan. Harus berupa alamat HTTP. Nilainya tidak masuk ke kode browser atau log server, tetapi skrip `testnet:verify` juga memakainya dan bisa mencetaknya saat gagal. Browser tetap memakai RPC publik. |
-| `CIPHERBOUNTY_LOG_RPC` | RPC chain 97 dengan log historis, bila RPC publik tidak cukup. |
+| `CIPHERBOUNTY_ORIGIN` | The full public origin, for example `https://demo.example`. The session cookie becomes `Secure`, and requests from other hosts are refused. |
+| `CIPHERBOUNTY_CLIENT_IP_HEADER` | The header in which the proxy puts the visitor's address, for example `x-forwarded-for`. Required if the origin isn't localhost. The server uses the last address in the header, so the proxy must add or replace it on every request, and nobody may reach the app without going through the proxy. Otherwise visitors can fill in the header themselves and get around the sign-in limit and the API request limit. Without this setting, sign-in returns 503. If it is set but a request arrives without the header, every API request returns 503, so send health checks through the proxy or to an ordinary page. |
+| `CIPHERBOUNTY_BIND`, `PORT` | Address and port for `npm run web:start`. The defaults are `127.0.0.1` and `3097`. If the address isn't loopback, set `CIPHERBOUNTY_ORIGIN` too. Without it, sign-in returns 503. The same happens if you run `next` directly without `CIPHERBOUNTY_BIND`, because Next listens on every address. |
+| `CIPHERBOUNTY_DATABASE_URL` | The PostgreSQL connection. Run the migrations through `npm run web:db` with the same variable. Don't set it while running tests. The app sets `search_path` through the connection's startup options, which some connection poolers refuse. Use a direct connection in that case. |
+| `CIPHERBOUNTY_RPC` | Chain 97 RPC for status, roles, receipts and the demo checks on the server. The activity indexer uses `CIPHERBOUNTY_LOG_RPC`. Two public RPCs are the fallback. It must be an HTTP address. Its value never reaches browser code or the server log, but the `testnet:verify` scripts use it too and can print it when they fail. Browsers keep using the public RPCs. |
+| `CIPHERBOUNTY_LOG_RPC` | Chain 97 RPC with historical logs, if the public RPC isn't enough. |
 
-Batas permintaan login dihitung per jaringan pengunjung, bukan per wallet, supaya orang lain tidak bisa memblokir login wallet tertentu. Database hanya menyimpan digest alamat itu.
+When the server starts, it checks these settings and writes one line to the log for each one that would make requests fail later, such as `Check the server settings: CIPHERBOUNTY_CLIENT_IP_HEADER must name …`. It never prints a value. The server still starts, because the public pages work without most settings. The check doesn't connect to the database or the RPC.
 
-Pembacaan API publik dibatasi 300 per menit per jaringan. Hitungannya ada di memori proses, jadi tidak menambah beban database, tetapi hilang saat server dimulai ulang dan tidak dibagi antarproses. Batas ini hanya aktif jika `CIPHERBOUNTY_CLIENT_IP_HEADER` diisi, dan tidak menghitung tampilan halaman. Status program dibagi ke semua pengunjung selama lima detik. Jika memakai beberapa proses, tiap proses punya salinan dan hitungan sendiri.
+There is no health endpoint. Use `/` to check that the server answers, and `/api/programs` to check that it reaches the database.
 
-Kesalahan yang tidak terduga menghasilkan satu baris JSON di log server: `reference`, metode, rute, nama error dan kodenya. Alamat escrow dan ID laporan diganti penanda. Pesan error, wallet dan isi permintaan tidak dicatat. Pengguna melihat `Reference` yang sama di layar, jadi minta kode itu saat menelusuri masalah.
+### Limits
 
-## Sinkronisasi dan pemulihan
+| What | Limit | Where it is counted |
+| --- | --- | --- |
+| Sign-in requests | 30 a minute per network | Database |
+| All API requests, public and signed-in | 300 a minute per network | Memory of one process |
+| New reports | 5 a minute per wallet | Database |
+| Reports that wait for a decision | 10 per researcher and 500 in total, per program | Database |
 
-1. Jalankan `npm run web:index` dan periksa checkpoint per alamat. Rentang log berukuran maksimal 4.500 blok. Setiap batch memeriksa chain, hash blok, identitas escrow dan tiga konfirmasi. Hanya log klaim dengan hasil sukses yang berhak menandai bukti payout.
-2. Program menyimpan pointer receipt jika browser menerima konfirmasi lebih dulu. Saat sebuah rentang melewatkan receipt yang masih kanonis, sinkronisasi menahan checkpoint dan mempertahankan pointer. Ulangi dari checkpoint dengan sumber log lengkap. Bila hash checkpoint berubah, proyeksi event untuk escrow itu dibangun ulang.
-3. Saat RPC status gagal, detail publik tetap menampilkan kebijakan dan mencoba memuat riwayat. Daftar parsial diberi label. Workspace privat V2 dan V3 memerlukan kesepakatan penugasan pada head dan blok dengan tiga konfirmasi. Hindari memproses informasi triase yang belum dikonfirmasi.
-4. Bila transaksi telah terkirim, baca hash asli dan `pendingId`. Di V3 `pendingId` hanya mencakup operasi customer, jadi baca `operationOf(awardId)` untuk reward atau klaim. Gunakan finalisasi operasi yang sama. Periksa `statusOf`, penerima dan event final sebelum menyimpulkan payout telah selesai. Jangan mengirim dana pengganti hanya berdasarkan timeout.
-5. `web:seed:lab` dan `web:seed:release` hanya memulihkan metadata publik contoh. Untuk program sendiri, simpan policy lengkap, hash deploy, alamat escrow dan cadangan PostgreSQL terenkripsi. Log blockchain tidak berisi isi laporan, persetujuan kunci atau naskah kebijakan. Pulihkan database ke cluster lokal terpisah, periksa versi dan jalankan ulang migrasi serta indexer sebelum beralih.
+- The sign-in limit counts the visitor's network, not the wallet, so nobody can block someone else's wallet from signing in. The database stores only a digest of the address.
+- The API limit works only if `CIPHERBOUNTY_CLIENT_IP_HEADER` is set. It resets when the server restarts, each process counts separately, and it doesn't count page views. Add a limit at the proxy.
+- The limit on waiting reports keeps strangers from growing one program without end, because only a triager's decision frees a place. A reporter with many wallets can still fill a program's 500 places. The triager can reject those reports to reopen it.
+- A triager change starts a new count. Reports that authors share again with the new triager come on top of it.
+- Someone who runs their own program can keep deciding on their own reports and store more, so watch the size of the database.
+- The report lists have no page limit. They grow past the numbers above only when a triager decides on reports or the customer changes the triager.
+- The program status is shared with all visitors for five seconds. If you run several processes, each has its own copy and its own counts.
 
-## Kunci dan akses tim
+### Failure log
 
-Tiap wallet memiliki satu kunci laporan per escrow. Gunakan passphrase unik. Simpan file `.asc` terenkripsi dan passphrase di tempat terpisah dengan akses terbatas. Tim perlu menentukan penjaga cadangan dan cara menyetujui pemulihan sebelum memakai suatu wallet. Aplikasi tidak menyediakan pemulihan terpusat atau pembagian rahasia antarpemegang kunci.
+An unexpected error writes one JSON line to the server log: `reference`, the method, the route, and the name, code, HTTP status and underlying cause of the error, where they exist. Escrow addresses and report IDs are replaced with placeholders. Error messages, wallets and request contents are never logged. The user sees the same `Reference` on screen, so ask for it when you investigate.
 
-Uji pemulihan dalam profil browser bersih dengan escrow dan wallet yang sama. Setelah **Restore key**, cocokkan fingerprint, buka laporan sintetis dan kunci lagi. Jika backup atau passphrase hilang, server tidak bisa melakukan reset. Pergantian triager pada V2 dan V3 memerlukan wallet baru, penerimaan peran, persetujuan kunci sponsor dan pembagian ulang oleh penulis. Kunci wallet sponsor kontrak tidak bisa diganti melalui aplikasi. V1 juga memiliki triager tetap.
+| In the log | Meaning |
+| --- | --- |
+| `"name":"ConfigurationError"` | A setting is missing or wrong. `code` is its name. |
+| `"code":"ECONNREFUSED"` | Nothing answers at the database or RPC address. |
+| `"code":"DATABASE_POOL_TIMEOUT"` | All database connections were busy for three seconds. |
+| `"status":429`, with `HttpRequestError` as `name` or `cause` | The RPC refused the request because of its quota. |
+| `"task":"index activity"` | The activity sync failed. Visitors still see stored activity, marked as incomplete. |
 
-## Retensi dan penghapusan
+## Synchronization and recovery
 
-Tidak ada penghapusan laporan terjadwal. Sebelum melakukan pembersihan, tetapkan batas tanggal untuk program tersebut berdasarkan kebutuhan tim. Tinjau sengketa, kewajiban penyimpanan, salinan di perangkat dan backup. Operator lokal dapat melindungi laporan tertentu dengan menetapkan `reports.retention_hold` menjadi `true` pada baris yang sesuai dengan `vault` dan `id` dalam transaksi database. Verifikasi hanya satu baris terpilih. Lepas perlindungan dengan persetujuan penanggung jawab setelah kasus selesai.
+1. Run `npm run web:index` and check the checkpoint for each address. A log range is at most 4,500 blocks. Each batch checks the chain, the block hash, the escrow identity and three confirmations. Only a claim log with a successful result may mark a payout as proven.
+2. The program stores a receipt pointer if the browser receives the confirmation first. If a range misses a receipt that is still canonical, the sync holds the checkpoint and keeps the pointer. Repeat from the checkpoint with a complete log source. If the checkpoint hash changes, the event projection for that escrow is rebuilt.
+3. If the status RPC fails, the public page still shows the policy and tries to load the history. A partial list is labelled. The private V2 and V3 workspaces need the assignment to match at the head and at a block with three confirmations. Don't process triage information that isn't confirmed yet.
+4. If a transaction was already sent, read the original hash and `pendingId`. In V3 `pendingId` covers only the customer's operation, so read `operationOf(awardId)` for a reward or claim. Finalize the same operation. Check `statusOf`, the recipient and the final event before you conclude that a payout is complete. Don't send replacement funds because of a timeout alone.
+5. `web:seed:lab` and `web:seed:release` restore only the public metadata of the examples. For your own program, keep the full policy, the deploy hash, the escrow address and an encrypted PostgreSQL backup. The blockchain logs don't hold report contents, key approvals or the policy text. Restore the database to a separate local cluster, check the version and run the migrations and the indexer again before you switch over.
 
-Perintah ini **hanya menghitung** kandidat yang lebih lama dari tengah malam UTC tanggal pilihan. Contoh berikut memakai tanggal sebelum program demo dibuat.
+## Keys and team access
+
+Each wallet has one report key per escrow. Use a unique passphrase. Keep the encrypted `.asc` file and the passphrase in separate places with limited access. Before a team uses a wallet, it needs to decide who keeps the backup and how a recovery is approved. The app has no central recovery and doesn't split secrets between key holders.
+
+Customers, triagers and researchers need an ordinary wallet. The server accepts only 65-byte signatures, and it checks key registrations and approvals against the wallet's own key. A multisig or another contract wallet can't complete those steps.
+
+Test a recovery in a clean browser profile with the same escrow and wallet. After **Restore key**, compare the fingerprint, open a synthetic report and lock it again. If the backup or passphrase is lost, the server can't reset it. Changing the triager in V2 and V3 needs a new wallet, its acceptance of the role, the customer's key approval and re-sharing by the author. The customer wallet recorded in the escrow can't be changed. V1 also has a fixed triager.
+
+## Retention and deletion
+
+No report is deleted on a schedule. Before a cleanup, set a cutoff date for the program based on what the team needs. Review disputes, retention duties, copies on devices and backups. The local operator can protect a report by setting `reports.retention_hold` to `true` on the row that matches the `vault` and `id`, inside a database transaction. Verify that exactly one row is selected. Remove the protection with the responsible person's approval once the case is finished.
+
+This command **only counts** candidates older than midnight UTC on the chosen date. The example uses a date from before the demo programs existed.
 
 ```sh
 npm run web:retention -- 0x95eac5E045B0131B9e2ae81D82e2EE1A04dA22AB 2024-04-01
 ```
 
-[Implementasi](../server/retention.ts) membatasi kandidat ke `Rejected`, `Duplicate`, atau `Closed` dengan bukti pembayaran terindeks. Consent harus sudah kedaluwarsa sebelum batas. Kasus dengan catatan baru, draf, publikasi atau penahanan tidak disertakan. Preview mencetak jumlah per status dan digest jika ada kandidat. Identitas laporan tidak dicetak.
+The [implementation](../server/retention.ts) limits candidates to `Rejected`, `Duplicate`, or `Closed` with indexed proof of payment. The consent must have expired before the cutoff. Cases with new notes, drafts, a publication or a hold are left out. The preview prints the number per status, and a digest if there are candidates. It never prints report identities.
 
-**Langkah permanen, khusus operator lokal.** Hanya jika penghapusan disetujui, jalankan perintah yang sama dengan tambahan `--apply <digest-dari-preview>`. Proses mengunci tabel terkait, menghitung ulang kandidat lalu menolak digest yang berubah. Penghapusan mencakup laporan terpilih, catatan terkait dan riwayat privatnya. Kunci publik, kebijakan, event chain dan backup eksternal tidak ikut dihapus. Ini penghapusan logis dari tabel aktif, tanpa jaminan penghapusan fisik dari WAL, backup atau perangkat. [Tes retensi](../../frontend/tests/retention.test.mjs) berjalan pada database sementara.
+**A permanent step, for the local operator only.** Only if the deletion is approved, run the same command with `--apply <digest-from-preview>` added. The process locks the related tables, counts the candidates again and refuses a digest that changed. The deletion covers the selected reports, their notes and their private history. Public keys, policies, chain events and external backups stay. This is a logical deletion from the active tables. It doesn't guarantee physical deletion from the WAL, backups or devices. The [retention test](../../frontend/tests/retention.test.mjs) runs on a temporary database.
 
-## Sengketa dan insiden
+## Disputes and incidents
 
-- Jika keputusan diperselisihkan, lindungi laporan dari penghapusan dan tunda publikasi. Gunakan riwayat revisi, persetujuan dan transaksi publik untuk menelusuri urutan kejadian. Pihak yang berhak membuka isi melakukan pemeriksaan terpisah. Jangan memasukkan laporan teknis ke issue publik.
-- Bila kunci dicurigai bocor, hentikan akses aplikasi lokal, akhiri sesi terkait, amankan salinan bukti yang diperlukan dan periksa izin operator. Batalkan izin yang tidak lagi diperlukan dengan wallet berwenang. Nilai batas waktu reservasi sebelum memutuskan penutupan intake permanen.
-- Untuk kesalahan publikasi, batasi akses ke instalasi lokal dan koordinasikan penanganan dengan kedua pihak. Setelah terbit, UI tidak mendukung pembatalan publikasi. Salinan yang sudah diunduh mungkin tetap ada.
-- Insiden pada kontrak atau kegagalan KMS yang berkepanjangan memerlukan pemeriksaan independen. Tidak ada akses admin untuk melewati bukti Zama, mengubah penerima atau membatalkan transaksi yang final. Kontrak tidak menyediakan arbitrase sengketa.
-- Sebelum menerima data nyata, tinjau implementasi kontrak dan pengelolaan kunci secara independen, uji pemulihan backup, tentukan kebijakan retensi, dan siapkan kanal insiden privat serta proses sengketa yang disepakati.
+- If a decision is disputed, protect the report from deletion and postpone publication. Use the revision history, the approvals and the public transactions to trace the order of events. The parties who may open the contents do a separate check. Don't put a technical report in a public issue.
+- If you suspect that a key leaked, stop access to the local app, end the related sessions, secure the copies you need as evidence and check the operator permissions. Revoke permissions that are no longer needed with the authorized wallet. Weigh the reservation deadline before you decide to close intake for good.
+- For a publication mistake, limit access to the local installation and coordinate with both parties. The UI can't undo a publication. Copies that were already downloaded may remain.
+- An incident in the contract or a long KMS outage needs an independent investigation. Nobody has admin access to bypass a Zama proof, change a recipient or cancel a final transaction. The contract has no dispute arbitration.
+- Before you accept real data, have the contract implementation and key management reviewed independently, test restoring a backup, set the retention policy, and prepare a private incident channel and an agreed dispute process.

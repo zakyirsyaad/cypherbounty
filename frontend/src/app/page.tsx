@@ -11,7 +11,7 @@ export default function Home() {
         <h1 id="pitch">Bug bounties with <span>private payouts.</span></h1>
         <p>Locking a reward before the fix protects the researcher. Doing it in public tells
           attackers how serious the bug is. CipherBounty encrypts the severity and the amount
-          with Zama FHE, and the contract still picks the reward and locks it. Anyone can check
+          with Zama FHE, and the escrow contract still picks the reward and locks it. Anyone can check
           on BSC Testnet that it was paid.</p>
         <div className={styles.actions}>
           <Link href="/demo" className="btn">Try the guided demo</Link>

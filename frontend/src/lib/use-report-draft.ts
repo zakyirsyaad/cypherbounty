@@ -133,6 +133,11 @@ export function useReportDraft({ project, account }: Session, secret: PrivateKey
       throw new Notice("Nothing was sent. Free up space to save your submission on this device, then try again.");
     }
   }
+  /** For a report that the server refused before storing it. The author can edit and sign it again. */
+  async function release(data: FormData) {
+    await store.save(data, null);
+    setAttempt(undefined);
+  }
   const clear = useCallback(() => {
     window.clearTimeout(timer.current);
     store.clear();
@@ -146,5 +151,5 @@ export function useReportDraft({ project, account }: Session, secret: PrivateKey
     setError("");
     setState("empty");
   }, [store]);
-  return [form, { state, error, rotated, hasEvidence, restoredFiles, edit, confirm, setConfirm, clear, flush, attempt, remember }] as const;
+  return [form, { state, error, rotated, hasEvidence, restoredFiles, edit, confirm, setConfirm, clear, flush, attempt, remember, release }] as const;
 }

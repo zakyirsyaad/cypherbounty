@@ -1,6 +1,8 @@
 {
   "trace": {
     "deposit": 50,
+    "pendingStatus": 2,
+    "whilePending": 35,
     "first": 15,
     "afterFirst": 35,
     "second": 40,

@@ -96,6 +96,25 @@ async function verifyConsent(account: Address, input: z.infer<typeof consent>, v
   if (used || status !== 0) throw new Problem(409, "This consent has already been used.");
 }
 
+const backlog = { author: 10, program: 500 };
+
+/**
+ * Only a triager's decision shrinks this backlog, so strangers can't grow a program without end.
+ * Two reports sent at the same moment can both pass. The per-minute limit keeps that small.
+ */
+async function checkBacklog(wallet: Address, { address, triagerEpoch = 1 }: Project) {
+  // A new triager can't decide on reports from before the change, so those don't count.
+  const { rows: [open] } = await db.query<{ own: number; total: number }>(
+    `SELECT (count(*) FILTER (WHERE author=$2))::int AS own, count(*)::int AS total FROM reports
+     WHERE vault=$1 AND review_epoch=$3 AND state IN ('Submitted','In review')`, [address, wallet, triagerEpoch]);
+  if (open.own >= backlog.author) {
+    throw new Problem(429, `You already have ${backlog.author} reports waiting in this program. Send more after the triager decides on one.`);
+  }
+  if (open.total >= backlog.program) {
+    throw new Problem(429, "This program has too many reports waiting. Try again after the triager decides on some of them.");
+  }
+}
+
 export async function submit(wallet: Address, data: unknown, project = sandbox, rpc = chain) {
   const { owner, triager, address: vault } = project;
   if (wallet === owner || wallet === triager || wallet === project.nominee) {
@@ -109,6 +128,7 @@ export async function submit(wallet: Address, data: unknown, project = sandbox, 
         consent_nonce=$5 AND deadline=$6 AND signature=$7 AND ciphertext=$8`,
     [id, vault, wallet, signed.awardId, signed.nonce, signed.deadline, signed.signature, sealed]);
   if ((await sameSubmission()).rowCount) return json({ id });
+  await checkBacklog(wallet, project);
   await verifyConsent(wallet, signed, vault, rpc);
   if ((await snapshot(project, rpc)).phase !== "Open") throw new Problem(409, "Report intake is closed.");
   const result = await db.query(
@@ -169,8 +189,8 @@ export async function updateReport(wallet: Address, reportId: string, action: st
       withoutReward: z.boolean().optional(),
       revision: z.number().int().positive().optional() }).parse(data);
     if (state === "Accepted") {
-      const latest = await snapshot(project, rpc).catch(() => {
-        throw new Problem(503, "Could not verify the reservation deadline. Retry before accepting.");
+      const latest = await snapshot(project, rpc).catch(cause => {
+        throw new Problem(503, "Could not verify the reservation deadline. Retry before accepting.", { cause });
       });
       if (reviewOpen(latest) === Boolean(withoutReward)) {
         throw new Problem(409, "The reservation window changed. Review the updated terms before accepting.");

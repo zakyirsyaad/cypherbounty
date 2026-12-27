@@ -11,7 +11,7 @@ import { recordReceipt } from "./receipts";
 import { addNote, caseContext, handoff, resolveCase } from "./lifecycle";
 import { disclosures, editDisclosure } from "./disclosures";
 import { sandbox, type Project } from "@shared/program";
-import { fail, json, limitReads, originFor, Problem, readBody, requireRole, session, type LoginRole } from "./request";
+import { fail, json, limitRequests, originFor, Problem, readBody, requireRole, session, type LoginRole } from "./request";
 import { sharedReads } from "./shared-reads";
 import { forgetStatus, programStatus } from "./status";
 
@@ -48,16 +48,11 @@ async function publicRead(req: NextRequest, path: string[]) {
   const scoped = path[0] === "programs";
   const route = (scoped ? path.slice(2) : path).join("/");
   if (path[0] === "demo" && path.length === 2 && Object.hasOwn(demoChecks, path[1])) {
-    limitReads(req);
     try { return json(await demoReads.get(path[1], demoChecks[path[1]])); }
-    catch { throw new Problem(503, "Could not check BSC Testnet."); }
+    catch (cause) { throw new Problem(503, "Could not check BSC Testnet.", { cause }); }
   }
-  if (path.length === 1 && scoped) {
-    limitReads(req);
-    return json(await listPrograms());
-  }
+  if (path.length === 1 && scoped) return json(await listPrograms());
   if (!["", "program", "disclosures", "activity"].includes(route)) return;
-  limitReads(req);
   const vault = scoped ? path[1] : sandbox.address;
   if (route === "" || route === "program") {
     // Someone who just confirmed a transaction must not see the state from before it.
@@ -75,13 +70,14 @@ async function publicRead(req: NextRequest, path: string[]) {
     if (partial) response.headers.set("X-CB-Activity-Partial", "1");
     if (more) response.headers.set("X-CB-Activity-More","1");
     return response;
-  } catch {
-    throw new Problem(503, "Could not load activity from BSC Testnet.");
+  } catch (cause) {
+    throw new Problem(503, "Could not load activity from BSC Testnet.", { cause });
   }
 }
 
 export async function GET(req: NextRequest, context: Context) {
   try {
+    limitRequests(req);
     const { path } = await context.params;
     const answer = await publicRead(req, path);
     if (answer) return answer;
@@ -128,6 +124,7 @@ export async function GET(req: NextRequest, context: Context) {
 
 export async function POST(req: NextRequest, context: Context) {
   try {
+    limitRequests(req);
     const origin = originFor(req);
     const { path } = await context.params;
     if (path[0] === "auth") return await authenticate(req, origin, path.join("/"), await readBody(req));

@@ -38,14 +38,16 @@ export function Unwrap({ max }: { max: string | null }) {
       if (validAmount(value) && !busy) setReview(true);
     }}>
       <p>USDCMock is the ordinary test token. Converting takes two transactions and makes the amount public.
-        Your rewards stay encrypted for as long as you keep cUSDCMock.</p>
+        A reward that you keep as cUSDCMock stays encrypted. If its program pays no other reward, the customer’s refund
+        can still give away the amount.</p>
       <Amount label="Amount to convert" name="convert" value={value} onChange={setValue} max={max}
         error={value && !validAmount(value) ? "Enter a positive amount with up to six decimal places." : undefined}/>
       <button className="btn secondary" disabled={busy || !validAmount(value)}>Review conversion</button>
     </form>}
     {review && <Dialog title="Make this amount public?" close={() => setReview(false)}>
       <p>Everyone will see that this wallet converted {value} cUSDCMock. If you convert exactly one reward,
-        they learn its amount and can guess how serious the bug was. You can’t undo this.</p>
+        they learn its amount and can guess how serious the bug was. If the bug isn’t fixed yet, wait, because attackers
+        can use that hint too. You can’t undo this.</p>
       <div className="row">
         <button type="button" className="btn secondary" data-initial-focus onClick={() => setReview(false)}>Keep it encrypted</button>
         <button type="button" className="btn" disabled={busy} onClick={convert}>Convert publicly</button>

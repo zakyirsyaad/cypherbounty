@@ -39,17 +39,18 @@ async function follow(page,target,expected) {
   assert.equal(tab.url(),expected);
   await tab.close();
 }
-const stages=["1 Opening","2 Severity","3 Low balance","4 Top-up","5 Payout"];
+const stages=["1 Opening","2 Severity","3 Finalize","4 Low balance","5 Top-up","6 Payout"];
 // Each row shows the value from the local test, then what an outsider sees at that step.
 const E = "Encrypted";
 const rows=[
   [["First deposit","50 cUSDCMock",E],["Critical reward","40 cUSDCMock",E],["Proof of funds","Confirmed","Confirmed"]],
-  [["Severity","High",E],["Reward locked","15 cUSDCMock",E],["Still available","35 cUSDCMock",E],["Reservation","Reserved","Reserved"]],
+  [["Severity","High",E],["Reward set aside","15 cUSDCMock",E],["Still available","35 cUSDCMock",E],["Reservation","Reserving","Reserving"]],
+  [["Reward locked","15 cUSDCMock",E],["Signed result","Success","Success"],["Reservation","Reserved","Reserved"]],
   [["Reward due","40 cUSDCMock",E],["Still available","35 cUSDCMock",E],["Reservation","Needs funds","Needs funds"]],
   [["Available after top-up","45 cUSDCMock",E],["Reward locked","40 cUSDCMock",E],["Reservation","Reserved","Reserved"]],
   [["Received by researcher","40 cUSDCMock",E],["Available to customer","5 cUSDCMock",E],["Claim status","Paid","Paid"]],
 ];
-const next=["Review a High report","Review a Critical report","Add 10 cUSDCMock","Claim 40 cUSDCMock"];
+const next=["Review a High report","Send the signed result","Review a Critical report","Add 10 cUSDCMock","Claim 40 cUSDCMock"];
 const fields = {
   Public:["Paid","Private","Private","Private","Private","Private"],
   Customer:["Paid","Private","Inferred: High","Readable","8 cUSDCMock","2 cUSDCMock"],
@@ -273,7 +274,7 @@ test("the V3 playground shows what the contract picked and what each role can re
   await page.getByText("No matching programs",{exact:true}).waitFor();
 });
 
-for (const mobile of [false,true]) test((mobile?"mobile dark":"desktop light")+" role views and five replay steps",async t=>{
+for (const mobile of [false,true]) test((mobile?"mobile dark":"desktop light")+" role views and six replay steps",async t=>{
   const page=await open(t,mobile?390:1280,mobile);
   await page.goto(origin);
   await ready(page);
@@ -281,6 +282,8 @@ for (const mobile of [false,true]) test((mobile?"mobile dark":"desktop light")+"
   const home=await page.locator("main").textContent();
   assert.doesNotMatch(home,/Start guided demo/i);
   assert.doesNotMatch(home,/No wallet needed for the demo/i);
+  assert.match(home,/A script clicked through this web app/);
+  assert.match(home,/its first deposit can be guessed/);
   const act=async target=>mobile ? target.tap() : target.click();
   for(const role of ["Customer","Triager","Researcher","Public"]) {
     await act(button(page,role));
@@ -296,29 +299,30 @@ for (const mobile of [false,true]) test((mobile?"mobile dark":"desktop light")+"
   await act(link(nav,"Guided demo"));
   await page.waitForURL(origin+"/demo");
   await ready(page);
-  for(let i=0;i<5;i++) {
+  for(let i=0;i<stages.length;i++) {
     assert.equal(await button(page,stages[i]).getAttribute("aria-current"),"step");
     const table=page.getByRole("table",{name:"Step "+(i+1)+" values"});
     assert.deepEqual(await table.locator("thead th").allTextContents(),["Data","Test value","Public view"]);
     assert.deepEqual(await table.locator("tbody tr").evaluateAll(list=>list.map(row=>
       [...row.children].map(cell=>cell.textContent.trim()))),rows[i]);
     if(i===1) await page.getByText(/attackers would also learn that a High bug is still open/).waitFor();
-    if(i===2) {
+    if(i===2) await page.getByText(/No funds move in this transaction/).waitFor();
+    if(i===3) {
       await screenshot(page,"waiting-"+(mobile?"mobile":"desktop"));
       await accessible(page);
     }
     await layout(page);
-    if(i<4) await act(button(page,next[i]));
+    if(next[i]) await act(button(page,next[i]));
   }
   await act(button(page,"Back"));
-  assert.equal(await button(page,stages[3]).getAttribute("aria-current"),"step");
+  assert.equal(await button(page,stages[4]).getAttribute("aria-current"),"step");
   for (const stage of stages) {
     await act(button(page,stage));
     assert.equal(await button(page,stage).getAttribute("aria-current"),"step");
   }
   await act(button(page,"Restart"));
   assert.equal(await button(page,stages[0]).getAttribute("aria-current"),"step");
-  await act(button(page,stages[4]));
+  await act(button(page,stages[5]));
   await act(link(page,"View testnet receipts"));
   await page.waitForURL(origin+"/demo#receipts");
   await act(link(page,"Compare role access"));
@@ -370,7 +374,7 @@ test("keyboard focus, anchor navigation, program catalog and BscScan destination
   await page.locator("main h2:focus").waitFor();
   await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
-  await page.getByText("Reward locked",{exact:true}).waitFor();
+  await page.getByText("Reward set aside",{exact:true}).waitFor();
   await link(page,"Skip to receipts").click();
   await page.waitForURL(origin+"/demo#receipts");
   for(const group of examples) {

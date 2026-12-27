@@ -4,6 +4,7 @@ import { bscTestnet } from "viem/chains";
 import { escrowAt, type Activity, type Project } from "@shared/program";
 import { decodeActivity, recentActivity } from "./chain";
 import { db, transaction } from "./db";
+import { logFailure } from "./log";
 import { sharedReads } from "./shared-reads";
 
 // A different provider from the interactive client. Some public endpoints retain only recent logs.
@@ -137,20 +138,26 @@ const syncs = sharedReads();
 export const forgetActivity = (vault: Address) => syncs.forget(vault);
 const pageSize = 20;
 export async function indexedActivity(project: Project,page: number) {
-  const result = await syncs.get(project.address,()=>indexProgram(project)).catch(()=>null);
+  let cause: unknown;
+  const noted = (task: string) => (error: unknown) => { cause = error; logFailure(error,{task}); return null; };
+  // Callers share one sync, so log its failure once.
+  const result = await syncs.get(project.address,()=>indexProgram(project).catch(error=>{
+    logFailure(error,{task:"index activity"});
+    throw error;
+  })).catch(error=>{ cause = error; return null; });
   const incomplete = !result || result.through < result.head;
   const stored = await db.query<Activity>(
     `SELECT tx_hash AS hash,block_number AS block,log_index AS "logIndex",action,outcome
      FROM chain_events WHERE vault=$1 ORDER BY block_number DESC,log_index DESC LIMIT $2 OFFSET $3`,
-    [project.address,pageSize+1,pageSize*page]).catch(()=>null);
+    [project.address,pageSize+1,pageSize*page]).catch(noted("read stored activity"));
   if (!page && (incomplete || !stored)) {
-    const recent = await recentActivity(project).catch(()=>null);
-    if (!recent && !stored?.rowCount) throw new Error("Activity unavailable");
+    const recent = await recentActivity(project).catch(noted("read recent activity"));
+    if (!recent && !stored?.rowCount) throw new Error("Activity unavailable",{cause});
     const distinct = new Map<string,Activity>();
     for (const row of [...(stored?.rows ?? []),...(recent?.entries ?? [])]) distinct.set(row.hash+":"+row.logIndex,row);
     const entries = [...distinct.values()].sort((a,b)=>Number(b.block)-Number(a.block)||b.logIndex-a.logIndex);
     return { entries:entries.slice(0,pageSize),partial:true,more:false };
   }
-  if (!stored) throw new Error("Index unavailable");
+  if (!stored) throw new Error("Index unavailable",{cause});
   return {entries:stored.rows.slice(0,pageSize),more:stored.rows.length>pageSize,partial:incomplete};
 }

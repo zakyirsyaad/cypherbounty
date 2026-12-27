@@ -47,11 +47,12 @@ Follow the [local setup](../../README.md#run-the-guided-demo). No login, test fu
 
 1. On the [overview](http://127.0.0.1:3097/#privacy), switch from **Public** to **Customer**, **Triager**, then **Researcher**. Compare access to the first Browser V3 payout. The report was synthetic and the values are disclosed for this page. Switching roles does not log in as any wallet.
 2. In the [guided demo](http://127.0.0.1:3097/demo), start with the opening. The customer has encrypted four rewards and a deposit of 50. The contract opened the program because each reward meets its public minimum and 50 covers one Critical reward of 40. In every step, the last column shows what the public sees.
-3. Choose **Review a High report**. The triager sends only an encrypted severity. The contract picks 15 and locks it, which leaves 35. The customer entered no amount.
-4. Choose **Review a Critical report**. The reward is 40 and only 35 is left. The contract locks nothing, keeps the full 40 on record and marks the award as `NeedsFunds`. A claim at this point fails. An observer can infer that the reward is above the balance.
-5. Choose **Add 10 cUSDCMock** and **Claim 40 cUSDCMock**. The same amount is locked and paid, so the low balance did not reduce the reward. The contract checks the actual transfer before reporting `Paid`.
-6. Under **An encrypted reward on chain**, choose **Check permissions**. The server reads one paid Browser V3 reward and Zama's access control contract on BSC Testnet. The customer and the researcher may decrypt that amount. The triager may not, and it isn't marked for public decryption. No wallet is needed, and nothing is decrypted.
-7. Open [testnet receipts](http://127.0.0.1:3097/demo#receipts) and select **Verify receipts**. Twelve links cover two V3 programs and Relay V2. Each hash opens BscScan. Check the escrow's `Finalized` event. A transaction can succeed at the EVM level and record an unsuccessful business outcome.
+3. Choose **Review a High report**. The triager sends only an encrypted severity. The contract picks 15 and takes it out of the balance, which leaves 35. The customer entered no amount. The status is only `Reserving`, because the contract can't read whether the reward fit.
+4. Choose **Send the signed result**. Zama decrypts only that result and signs it, and anyone can send it. The contract checks the signature and sets `Reserved`. No funds move in this second transaction. Every step that moves or locks funds works this way.
+5. Choose **Review a Critical report**. The reward is 40 and only 35 is left. The contract locks nothing, keeps the full 40 on record and marks the award as `NeedsFunds`. A claim at this point fails. An observer can infer that the reward is above the balance.
+6. Choose **Add 10 cUSDCMock** and **Claim 40 cUSDCMock**. The same amount is locked and paid, so the low balance did not reduce the reward. The contract checks the actual transfer before reporting `Paid`.
+7. Under **An encrypted reward on chain**, choose **Check permissions**. The server reads one paid Browser V3 reward and Zama's access control contract on BSC Testnet. The customer and the researcher may decrypt that amount. The triager may not, and it isn't marked for public decryption. No wallet is needed, and nothing is decrypted.
+8. Open [testnet receipts](http://127.0.0.1:3097/demo#receipts) and select **Verify receipts**. Twelve links cover two V3 programs and Relay V2. Each hash opens BscScan. Check the escrow's `Finalized` event. A transaction can succeed at the EVM level and record an unsuccessful business outcome.
 
 ![Local V3 replay in which a Critical reward waits for funds](images/v3-replay.png)
 
@@ -106,7 +107,7 @@ The [browser verifier](../../backend/server/demo.ts) checks a fixed list of tran
 | Available escrow balance | Customer through Zama permissions. |
 | Reserved amount | Customer and, after a successful reservation, the designated researcher. |
 | Actual payout | Customer and recipient. A zero transfer is retryable. V2 and V3 track partial transfers cumulatively. |
-| Opt-in earnings | The recipient alone can read the total for that escrow. The inclusion transaction is public. |
+| Opt-in earnings | The recipient alone can decrypt the total for that escrow. The inclusion transaction is public. The customer can read each payout and add them up. |
 | Public disclosure | Both parties approve the same text revision and then one publishes it. Editing the draft clears prior approvals. |
 
 **Observable metadata.** Wallets, timing, award references, the maximum reward, V3's minimum per severity and status codes remain visible. So do the amounts in every mint, approval, wrap and unwrap. The API sees participant addresses, message sizes and workflow metadata. CipherBounty does not offer anonymity. Only publish synthetic data in this demo.
@@ -115,10 +116,10 @@ The [browser verifier](../../backend/server/demo.ts) checks a fixed list of tran
 
 Encrypted amounts can still be narrowed down from public facts:
 
-- **Wrapped minus unwrapped.** If the customer wraps tokens only for one program and unwraps the refund, the difference is the total paid. With one award, that is the exact reward. A researcher who unwraps a single reward publishes its amount, and the public minimums then rule out every severity whose minimum is higher.
-- **Equal amounts.** A customer who deposits exactly what they wrapped publishes the balance. The app asks them to wrap more than they deposit. The three V3 testnet programs ignored that advice: their scripts deposited everything they wrapped, so an observer can guess those balances.
+- **Wrapped minus unwrapped.** If the customer wraps tokens only for one program and unwraps the refund, the difference is the total paid. With one award, that is the exact reward. A researcher who unwraps a single reward publishes its amount, and the public minimums then rule out every severity whose minimum is higher. V3 lets them claim and unwrap before the bug is fixed. The app asks them to wait, and nothing enforces it.
+- **Equal amounts.** A customer who deposits exactly what they wrapped publishes the balance. The app asks them to wrap more than they deposit, and warns again before they sign a deposit that equals the wrap. The three V3 testnet programs ignored that advice: their scripts deposited everything they wrapped, so an observer can guess those balances.
 - **Needs funds.** The reward is larger than the balance. Two different results at the same balance also show which award has the higher severity. If the reward locks after a top-up of a known size, it lies between the old balance and the new one.
-- **Proof of funds.** A proof that passes means that the rewards locked so far add up to no more than the deposits minus one Critical reward. If the public wraps show that the deposits are below twice the Critical minimum, a proof that passes after one locked reward shows that the finding wasn't Critical. A deposit of at least twice that minimum avoids this certainty. A proof that fails publishes the opposite: the balance is below one Critical reward.
+- **Proof of funds.** A proof that passes means that the rewards locked so far add up to no more than the deposits minus one Critical reward. If the public wraps show that the deposits are below twice the Critical minimum, a proof that passes after one locked reward shows that the finding wasn't Critical. A deposit of at least twice that minimum avoids this certainty. A proof that fails publishes the opposite: the balance is below one Critical reward. The app explains both before the customer asks for a proof.
 - **Authorization.** `AwardAuthorized` shows that a valid finding exists and which wallet reported it, possibly before the fix ships.
 
 ## Try a new program
