@@ -40,6 +40,32 @@ test("a failed read is reported once and never kept", async () => {
   assert.equal(await reads.get("a", async () => "back"), "back");
 });
 
+test("a read that was running during a write is not shared afterwards", async () => {
+  const reads = sharedReads();
+  let finish;
+  const running = reads.get("a", () => new Promise(resolve => { finish = resolve; }));
+  reads.forget("a");
+  finish("before");
+  assert.equal(await running, "before");
+  assert.equal(await reads.get("a", async () => "after"), "after");
+});
+
+test("a failed read nobody waits for does not become an unhandled rejection", async t => {
+  const unhandled = [];
+  const record = error => unhandled.push(error.message);
+  process.on("unhandledRejection", record);
+  t.after(() => process.off("unhandledRejection", record));
+  const reads = sharedReads();
+  let fail;
+  void reads.get("a", () => new Promise((_, reject) => { fail = reject; }));
+  const joined = assert.rejects(reads.get("a", async () => "second load"), /RPC down/);
+  fail(new Error("RPC down"));
+  await joined;
+  void reads.get("b", async () => { throw new Error("Nobody waits"); });
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.deepEqual(unhandled, []);
+});
+
 test("public reads are limited per network once the proxy header is set", t => {
   const from = (ip, now) => limitReads(new NextRequest("https://bounty.example/api/programs",
     { headers: ip ? { "x-real-ip": ip } : {} }), now);
