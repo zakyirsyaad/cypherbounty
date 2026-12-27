@@ -3,15 +3,15 @@
 import Link from "next/link";
 import { ArrowUpRight, LockKeyhole, Check } from "lucide-react";
 import { useState } from "react";
-import relay from "@chain/deployments/bsc-release.json";
+import severity from "@chain/deployments/bsc-v3.json";
 import { explorer, short } from "@shared/program";
 import styles from "@/app/overview.module.css";
 
 const roles = {
-  Public: "Anyone can check the wallet addresses, timing and payment status. Minting and wrapping test tokens also reveal those amounts.",
-  Customer: "The customer checks the remaining budget, reads the triager’s recommendation and sets the reward. The technical report stays private.",
-  Triager: "The assigned triager reads the report and suggests a reward. The customer decides how much to reserve.",
-  Researcher: "The author reads their report and can reveal their reward once reserved. Only they can read the total of payouts they choose to record.",
+  Public: "Anyone can check the wallet addresses, timing, payment status and minimum rewards. Minting, wrapping and unwrapping test tokens also reveal those amounts.",
+  Customer: "The customer sets one reward per severity when the program opens. They can match a reward to its severity, but the technical report stays private.",
+  Triager: "The assigned triager reads the report and sends an encrypted severity. The contract locks the matching reward without showing them the amount.",
+  Researcher: "The author reads their report and can reveal the reward once the contract locks it. The customer can’t lower it afterwards.",
 };
 type Role = keyof typeof roles;
 const readers = Object.keys(roles) as Role[];
@@ -40,20 +40,20 @@ export function RolePreview() {
     </div>
     <div className={styles.receipt}>
       <div className={styles.head}>
-        <h3>Relay V2</h3>
-        <a className="link" href={explorer+"/tx/"+relay.transactions.finalizeClaim}
-          aria-label={short(relay.transactions.finalizeClaim) + " · Open Relay payout on BscScan"} target="_blank" rel="noopener noreferrer">
-          <code>{short(relay.transactions.finalizeClaim)}</code><ArrowUpRight size={15} aria-hidden/>
+        <h3>Severity V3</h3>
+        <a className="link" href={explorer+"/tx/"+severity.transactions.finalizeClaim}
+          aria-label={short(severity.transactions.finalizeClaim) + " · Open Severity V3 payout on BscScan"} target="_blank" rel="noopener noreferrer">
+          <code>{short(severity.transactions.finalizeClaim)}</code><ArrowUpRight size={15} aria-hidden/>
         </a>
       </div>
-      <p>Sample view after payout, before refund. Uses disclosed test values.</p>
+      <p>Sample view of a scripted test payout with disclosed values. No report was filed in that run.</p>
       <dl aria-label={role + " access"}>
         <div><dt>Claim status</dt><dd className={styles.paid}>Paid</dd></div>
         <Field label="Bug report" value={(researcher || triager) && "Readable"}/>
-        <Field label="Recommendation" value={(customer || triager) && "Readable"}/>
-        <Field label="Available budget" value={customer && "4 cUSDCMock"}/>
-        <Field label="Reward" value={(customer || researcher) && "1 cUSDCMock"}/>
-        <Field label="Opt-in earnings" value={researcher && "1 cUSDCMock"}/>
+        <Field label="Severity" value={triager ? "High" : customer && "Inferred: High"}/>
+        <Field label="Reward per severity" value={customer && "Readable"}/>
+        <Field label="Available balance" value={customer && "8 cUSDCMock"}/>
+        <Field label="Reward" value={(customer || researcher) && "2 cUSDCMock"}/>
       </dl>
     </div>
   </section>;

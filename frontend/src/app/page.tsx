@@ -9,9 +9,10 @@ export default function Home() {
     <section className={styles.hero} aria-labelledby="pitch">
       <div className={styles.intro}>
         <h1 id="pitch">Bug bounties with <span>private payouts.</span></h1>
-        <p>Researchers send encrypted reports to the project’s triager.
-          Customers set rewards that Zama checks against a private budget.
-          Anyone can verify a payout on BSC Testnet without seeing the amount.</p>
+        <p>A public payout can reveal how serious a bug is before the fix ships.
+          Here the severity and the amount stay encrypted. The contract picks the reward
+          from a table the customer sets when the program opens, and anyone can check
+          on BSC Testnet that it was paid.</p>
         <div className={styles.actions}>
           <Link href="/programs" prefetch={false} className="btn">Explore bounties</Link>
           <HomeCreateLink/>

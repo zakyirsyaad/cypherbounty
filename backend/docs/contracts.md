@@ -75,7 +75,7 @@ Skenario fork memulai dengan 100 token. Deposit 101 gagal, deposit 100 berhasil,
 
 ## Perbedaan V3
 
-[ProgramEscrowV3](../contracts/src/ProgramEscrowV3.sol) memakai getter, posisi enum, tanda tangan event dan domain persetujuan yang sama dengan V2. Konstruktornya menambah empat minimum publik: Low, Medium, High dan Critical. Kontrak menerima chain 97, 56 dan 31337, tetapi aplikasi hanya memakai 97. V3 belum di-deploy di jaringan publik.
+[ProgramEscrowV3](../contracts/src/ProgramEscrowV3.sol) memakai getter, posisi enum, tanda tangan event dan domain persetujuan yang sama dengan V2. Konstruktornya menambah empat minimum publik: Low, Medium, High dan Critical. Kontrak menerima chain 97, 56 dan 31337, tetapi aplikasi hanya memakai 97. [Dua program V3](testnet.md#cipherbounty-severity-v3) sudah berjalan di BSC Testnet.
 
 | Fungsi | Pemanggil dan waktu | Hasil |
 | --- | --- | --- |
@@ -87,7 +87,7 @@ Skenario fork memulai dengan 100 token. Deposit 101 gagal, deposit 100 berhasil,
 | `claim(awardId)` | Siapa pun | Mengirim reward ke penerima. |
 | `finalize(id, result, proof)` | Siapa pun | Mencatat hasil. Beberapa operasi bisa difinalisasi dalam urutan apa pun. |
 
-`operationOf(awardId)` memberi operasi yang tertunda untuk satu reward. `operations(id)` mengembalikan 0 setelah operasi selesai atau diganti. `fundsProven()` bernilai true hanya jika tidak ada percobaan penguncian atau refund setelah bukti terakhir dan `unfundedAwards()` nol. [Klien V3](../packages/chain/src/escrowV3.ts) menyediakan `prepareOpening`, `prepareAward`, `prepareFunding`, `prepareFinalization` dan `decryptAmounts`.
+`operationOf(awardId)` memberi operasi yang tertunda untuk satu reward. `operations(id)` mengembalikan 0 setelah operasi selesai atau diganti. `fundsProven()` bernilai true hanya jika tidak ada percobaan penguncian atau refund setelah bukti terakhir dan `unfundedAwards()` nol. Reward yang sudah diotorisasi tidak bisa dibatalkan. Jika sponsor tidak pernah mendanai reward yang menunggu, `unfundedAwards()` tidak kembali ke nol dan bukti dana program itu tidak bisa berlaku lagi. Mengubahnya memerlukan versi kontrak baru. [Klien V3](../packages/chain/src/escrowV3.ts) menyediakan `prepareOpening`, `prepareAward`, `prepareFunding`, `prepareFinalization` dan `decryptAmounts`.
 
 Biaya FHE pada simulator lokal, diukur oleh `test_HomomorphicCostStaysWithinProtocolLimits`. Batas yang dipakai tes adalah 20.000.000 HCU per transaksi dan 5.000.000 HCU berurutan. Kontrak `HCULimit` di BSC Testnet memakai dua batas yang sama saat dibaca pada 27 Desember 2026.
 

@@ -1,12 +1,10 @@
 # Reviewing CipherBounty
 
-Can a public contract refuse an unaffordable payout while the available balance stays private?
+Can a contract pick and pay a bug bounty reward without publishing the severity or the amount?
 
-The escrow receives a Zama encrypted input and runs three checks. The requested amount must be positive, no higher than the public reward ceiling and no greater than the encrypted available balance. `FHE.select` chooses the request or encrypted zero. The contract subtracts that selection and requests a signed outcome. It never publishes the inputs to the comparison. See [reserve and claim](../../backend/contracts/src/ProgramEscrowV2.sol#L225-L265) and [finalization](../../backend/contracts/src/ProgramEscrowV2.sol#L287-L317).
+## How V3 picks a reward
 
-## What V3 adds
-
-New programs use [V3](../../backend/contracts/src/ProgramEscrowV3.sol), where the contract computes the reward instead of checking one. The customer encrypts a reward for each severity when the program opens. The triager encrypts a severity. The contract selects the matching reward with `FHE.select` and locks it in the same transaction, so authorizing a reward and reserving it are one step. If the balance covers the reward, that step needs nothing from the customer. See [authorization](../../backend/contracts/src/ProgramEscrowV3.sol#L294-L318) and [the lock](../../backend/contracts/src/ProgramEscrowV3.sol#L471-L478).
+New programs use [V3](../../backend/contracts/src/ProgramEscrowV3.sol), where the contract computes the reward. The customer encrypts a reward for each severity when the program opens. The triager encrypts a severity. The contract selects the matching reward with `FHE.select` and locks it in the same transaction, so authorizing a reward and reserving it are one step. If the balance covers the reward, that step needs nothing from the customer. See [authorization](../../backend/contracts/src/ProgramEscrowV3.sol#L294-L318) and [the lock](../../backend/contracts/src/ProgramEscrowV3.sol#L471-L478).
 
 | | V2 | V3 |
 | --- | --- | --- |
@@ -17,15 +15,23 @@ New programs use [V3](../../backend/contracts/src/ProgramEscrowV3.sol), where th
 | Transactions per award | 5, with 2 from the customer | 4, with none from the customer if the balance covers the reward |
 | Awards in progress | One operation per program | One per award, finalized in any order |
 
-On 27 December 2026 [one V3 program](../../backend/docs/testnet.md#cipherbounty-severity-v3) ran on BSC Testnet. Zama's coprocessor accepted the encrypted opening and severity, and the award is paid. `npm run testnet:verify:v3` checks it without a wallet. A [second program](../../backend/docs/testnet.md#cipherbounty-shortfall-v3) had two awards pending at once. The Critical reward stayed whole and waited for a top-up, then both awards were paid and the rest was refunded. A triager change in V3 has run only in local tests. `npm run test:web:v3` drives three browser sessions through one program, and [44 contract tests](../../backend/contracts/test/ProgramEscrowV3.t.sol) cover exact limits, out-of-order results and conservation of funds. The walkthrough below uses V2, which has the longer public history.
+On 27 December 2026 [one V3 program](../../backend/docs/testnet.md#cipherbounty-severity-v3) ran on BSC Testnet. Zama's coprocessor accepted the encrypted opening and severity, and the award is paid. `npm run testnet:verify:v3` checks it without a wallet. A [second program](../../backend/docs/testnet.md#cipherbounty-shortfall-v3) had two awards pending at once. The Critical reward stayed whole and waited for a top-up, then both awards were paid and the rest was refunded. A triager change in V3 has run only in local tests. `npm run test:web:v3` drives three browser sessions through one program, and [44 contract tests](../../backend/contracts/test/ProgramEscrowV3.t.sol) cover exact limits, out-of-order results and conservation of funds.
 
 A triager's decision moves money directly in V3. A dishonest triager can spend the deposit, up to the ceiling per report. The customer limits this through the deposit size and by replacing the triager. The contract can't tell whether the customer also controls the triager wallet, so researchers still have to judge who reviews their reports.
 
+An accepted reward can't be cancelled. If the customer never funds one that is waiting, the program's proof of funds stays out of date for good. Changing that needs a new contract version.
+
+## How V2 checks a reward
+
+In V2 the customer enters the amount for each report. The escrow receives it as a Zama encrypted input and runs three checks. The requested amount must be positive, no higher than the public reward ceiling and no greater than the encrypted available balance. `FHE.select` chooses the request or encrypted zero. The contract subtracts that selection and requests a signed outcome. It never publishes the inputs to the comparison. See [reserve and claim](../../backend/contracts/src/ProgramEscrowV2.sol#L225-L265) and [finalization](../../backend/contracts/src/ProgramEscrowV2.sol#L287-L317).
+
 ## A short walkthrough
+
+The guided demo and the playground replay V2. V3 has no wallet-free replay yet. Its evidence is the two testnet programs above and the local tests.
 
 Follow the [local setup](../../README.md#run-the-guided-demo). No login, test funds or report keys are needed. If you are reading on GitHub without the app, the links in the [evidence table](../../README.md#review-without-a-wallet) open the relevant transactions.
 
-1. On the [overview](http://127.0.0.1:3097/#privacy), switch from **Public** to **Customer**, **Triager**, then **Researcher**. Compare the same Relay V2 payout after the researcher opted in and before the customer received a refund. The preview uses synthetic values disclosed by the demo participants. It does not log in as any wallet.
+1. On the [overview](http://127.0.0.1:3097/#privacy), switch from **Public** to **Customer**, **Triager**, then **Researcher**. Compare access to the Severity V3 payout. The values are the synthetic ones that the script disclosed. No report was filed in that run, so the report row shows only who could read one. It does not log in as any wallet.
 2. In the [guided demo](http://127.0.0.1:3097/demo), start with a deposit of 100 and an earlier payment of 40. Choose **Review the next report**. The triager authorizes the recipient. The customer decides the amount.
 3. Choose **Check 70 cUSDCMock**. The public ceiling is 100. The hidden balance is 60, so the reservation goes to `NeedsRevision` and still leaves 60. A claim at this point fails. An outside observer sees a decline and neither private amount. The contract gives no reason, but a customer has little cause to exceed the public ceiling, so an observer can infer that the request was above the balance.
 4. Choose **Reserve 1 cUSDCMock** and **Claim 1 cUSDCMock**. It is the same award. The available budget becomes 59 on reservation and stays 59 on payout. The contract checks the actual transfer before reporting `Paid`.
@@ -76,24 +82,36 @@ The [browser verifier](../../backend/server/demo.ts) checks a fixed list of tran
 | --- | --- |
 | Report, severity and attachments | Author and assigned triager who received the encrypted envelope. A replacement needs a new key approval and the author's explicit re-sharing. Old copies cannot be recalled. |
 | Feedback | Sending triager and author. |
-| Suggested reward | Sending triager and customer. It does not set the final amount. |
+| Suggested reward (V1 and V2) | Sending triager and customer. It does not set the final amount. |
+| Reward per severity (V3) | Customer. The minimum per severity and the maximum reward are public. |
+| Final severity (V3) | Nobody gets permission to decrypt it. The triager knows what they sent, and the customer can work it out from the amount unless two severities share one. |
 | Available escrow balance | Customer through Zama permissions. |
 | Reserved amount | Customer and, after a successful reservation, the designated researcher. |
-| Actual payout | Customer and recipient. A zero transfer is retryable. V2 tracks partial transfers cumulatively. |
+| Actual payout | Customer and recipient. A zero transfer is retryable. V2 and V3 track partial transfers cumulatively. |
 | Opt-in earnings | The recipient alone can read the total for that escrow. The inclusion transaction is public. |
 | Public disclosure | Both parties approve the same text revision and then one publishes it. Editing the draft clears prior approvals. |
 
-**Observable metadata.** Wallets, timing, award references, the public reward limit, status codes, minting, approvals and wrapping remain visible. A small program with a single wrap and payout can reveal clues about funding. The API sees participant addresses, message sizes and workflow metadata. CipherBounty does not offer anonymity. Only publish synthetic data in this demo.
+**Observable metadata.** Wallets, timing, award references, the maximum reward, V3's minimum per severity and status codes remain visible. So do the amounts in every mint, approval, wrap and unwrap. The API sees participant addresses, message sizes and workflow metadata. CipherBounty does not offer anonymity. Only publish synthetic data in this demo.
+
+## What observers can work out
+
+Encrypted amounts can still be narrowed down from public facts:
+
+- **Wrapped minus unwrapped.** If the customer wraps tokens only for one program and unwraps the refund, the difference is the total paid. With one award, that is the exact reward. A researcher who unwraps a single reward publishes its amount.
+- **Needs funds.** The reward is larger than the balance. Two different results at the same balance also show which award has the higher severity.
+- **Proof of funds.** A proof that passes means that the rewards locked so far add up to no more than the deposits minus one Critical reward. If the public wraps show that the deposits are below twice the Critical minimum, a proof that passes after one locked reward shows that the finding wasn't Critical. A deposit of at least twice that minimum avoids this certainty.
+- **Authorization.** `AwardAuthorized` shows that a valid finding exists and which wallet reported it, possibly before the fix ships.
 
 ## Try a new program
 
 This optional exercise sends permanent transactions to BSC Testnet. It requires the [full local app](../../README.md#run-the-full-app), three separate browser profiles with disposable wallets and testnet gas. Keep each profile on the same application origin. Do not share private keys or backups.
 
-1. **Customer** opens [Create program](http://127.0.0.1:3097/programs/new), chooses a public reward limit of 3, enters the triager address, signs in and reviews the V2 deployment. Share the workspace link with the triager.
-2. **Triager** opens the link, signs in with the assigned wallet and creates a report key in **Encryption**. Back it up. The customer checks the full fingerprint through a trusted channel and approves the key. The customer also creates a key in **Reviews** for private recommendations.
-3. **Customer** mints, approves and wraps 2 USDCMock in **Funding**, grants the temporary operator permission, deposits 2 cUSDCMock and finalizes. Revoke the operator permission when finished.
-4. **Researcher** submits a synthetic report, backs up their key and signs the reward consent. **Triager** starts review, accepts and authorizes the reward. Acceptance alone does not reserve funds.
-5. **Customer** attempts a 3 cUSDCMock reservation and finalizes the operation. Expect a decline because only 2 are available. Revise the same award to 1 and finalize. **Researcher** reveals the reserved amount, claims, finalizes and checks the payment.
-6. **Optional closure** is permanent. Closing intake starts the settlement window. After the deadline the customer can refund only unreserved funds. Existing reservations remain payable.
+1. **Customer** opens [Create program](http://127.0.0.1:3097/programs/new) and enters the triager address, minimum rewards of 0.25, 0.5, 1 and 3, and a maximum of 5. Select **Use a five-minute window for a test run**. Sign in, review the V3 deployment and deploy. Share the workspace link with the triager.
+2. **Triager** opens the link, signs in with the assigned wallet and creates a report key in **Encryption**. Back it up. The customer checks the full fingerprint through a trusted channel and approves the key.
+3. **Customer** mints, approves and wraps 5 USDCMock in **Funding** and grants the temporary operator permission. Enter rewards of 0.5, 1, 2 and 5 and a first deposit of 5, then open the program and finalize. The contract refuses the opening if a reward misses its minimum or the deposit can't cover one Critical reward. Revoke the operator permission when finished.
+4. **Researcher** submits a synthetic report, backs up their key and signs the reward consent. **Triager** starts review, accepts the report, sets the final severity to High and finalizes the reservation. The contract locks 2 cUSDCMock. Nobody entered an amount for this report.
+5. **Researcher** reveals the reward, claims it, finalizes and checks the payment. The customer can send the claim instead and pay its gas.
+6. To see a shortfall, repeat step 4 with a second report and set it to Critical. The balance is 3 and the reward is 5, so the award shows **Needs funds** and the amount stays at 5. The customer wraps and deposits 2 more, finalizes, then selects **Try to lock reward** in **Rewards** and finalizes again.
+7. **Optional closure** is permanent. Closing intake starts the settlement window. After the deadline the customer can refund only unreserved funds. Existing reservations remain payable.
 
-For help with interrupted operations, read [recovery and mainnet readiness](../../backend/docs/readiness.md). For the original run, see [transaction-by-transaction evidence](../../backend/docs/testnet.md).
+For help with interrupted operations, read [recovery and mainnet readiness](../../backend/docs/readiness.md). For the recorded runs, see [transaction-by-transaction evidence](../../backend/docs/testnet.md).

@@ -4,6 +4,7 @@ import { launch, origin, button, link } from "./browser.mjs";
 import { accessible, layout, ready, screenshot } from "./checks.mjs";
 import { examples, receipts } from "../../backend/shared/demo.ts";
 import { explorer, short } from "../../backend/shared/program.ts";
+import severity from "../../backend/packages/chain/deployments/bsc-v3.json" with { type: "json" };
 
 let browser;
 before(async()=>{ browser=await launch(); });
@@ -42,9 +43,9 @@ const checks=["60 cUSDCMock","Eligible","Needs revision","Reserved","Paid"];
 const next=["Review the next report","Check 70 cUSDCMock","Reserve 1 cUSDCMock","Claim 1 cUSDCMock"];
 const fields = {
   Public:["Paid","Private","Private","Private","Private","Private"],
-  Customer:["Paid","Private","Readable","4 cUSDCMock","1 cUSDCMock","Private"],
-  Triager:["Paid","Readable","Readable","Private","Private","Private"],
-  Researcher:["Paid","Readable","Private","Private","1 cUSDCMock","1 cUSDCMock"],
+  Customer:["Paid","Private","Inferred: High","Readable","8 cUSDCMock","2 cUSDCMock"],
+  Triager:["Paid","Readable","High","Private","Private","Private"],
+  Researcher:["Paid","Readable","Private","Private","Private","2 cUSDCMock"],
 };
 
 test("home and demo fit both themes with no wallet or application data",async t=>{
@@ -343,8 +344,8 @@ test("keyboard focus, anchor navigation, program catalog and BscScan destination
   await page.keyboard.press("Tab");
   const firstAction=page.locator("main a[href]:visible, main button:enabled:visible").first();
   assert.ok(await firstAction.evaluate(el=>el.matches(":focus-visible")));
-  const payout=examples[0].receipts[2].hash;
-  await follow(page,link(page,short(payout)+" · Open Relay payout on BscScan"),explorer+"/tx/"+payout);
+  const payout=severity.transactions.finalizeClaim;
+  await follow(page,link(page,short(payout)+" · Open Severity V3 payout on BscScan"),explorer+"/tx/"+payout);
   const nav=page.getByRole("navigation",{name:"Main"});
   await button(nav,"Resources").focus();
   await page.keyboard.press("Enter");
