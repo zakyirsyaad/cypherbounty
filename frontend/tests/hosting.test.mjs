@@ -66,6 +66,24 @@ test("a failed read nobody waits for does not become an unhandled rejection", as
   assert.deepEqual(unhandled, []);
 });
 
+test("checking receipts again after an RPC failure reads the RPC again", async t => {
+  const { chain } = await import("../../backend/shared/network.ts");
+  const { GET } = await import("../../backend/server/api.ts");
+  t.mock.method(chain, "getChainId", async () => 97);
+  t.mock.method(chain, "getBlockNumber", async () => 200_000_000n);
+  const network = t.mock.method(globalThis, "fetch", async () => { throw new TypeError("fetch failed"); });
+  const check = async () => {
+    const response = await GET(new NextRequest("http://127.0.0.1:3097/api/demo/receipts"),
+      { params: Promise.resolve({ path: ["demo", "receipts"] }) });
+    assert.equal(response.status, 200);
+    assert.ok((await response.json()).every(row => row.state === "unavailable"));
+    return network.mock.callCount();
+  };
+  const first = await check();
+  assert.ok(first > 0);
+  assert.equal(await check(), 2 * first);
+});
+
 test("public reads are limited per network once the proxy header is set", t => {
   const from = (ip, now) => limitReads(new NextRequest("https://bounty.example/api/programs",
     { headers: ip ? { "x-real-ip": ip } : {} }), now);
