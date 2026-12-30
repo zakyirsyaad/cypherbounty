@@ -1,11 +1,11 @@
-# Keamanan CipherBounty
+# CipherBounty security
 
-Aplikasi ini untuk simulasi di BSC Testnet 97 dengan data sintetis dan cUSDCMock. Kontrak belum melalui audit independen. Jangan gunakan aset bernilai, kunci wallet utama atau temuan keamanan yang belum dipublikasikan.
+This app is a simulation on BSC Testnet (chain 97) with synthetic data and cUSDCMock. The contracts have not had an independent audit. Don't use valuable assets, a main wallet key or unpublished security findings.
 
-## Melaporkan masalah
+## Report a problem
 
-Hindari memasukkan detail sensitif ke issue publik, pull request, blockchain atau form demo. Jika tersedia, gunakan kanal pelaporan privat GitHub untuk repo ini. Jika tidak tersedia, minta kanal privat kepada maintainer dengan menyebutkan komponen dan versi saja. Gunakan kasus sintetis untuk menjelaskan perilaku yang diharapkan dan yang terlihat. Jangan mengirim seed phrase, private key, signature login, backup, cookie atau data pihak lain.
+Don't put sensitive details in a public issue, a pull request, the blockchain or the demo forms. If GitHub private reporting is available for this repository, use it. If it isn't, ask a maintainer for a private channel and mention only the component and version. Use a synthetic case to explain what you expected and what you saw. Don't send a seed phrase, private key, sign-in signature, backup, cookie or anyone else's data.
 
-## Batas
+## Limits
 
-Enkripsi laporan, otorisasi wallet dan komputasi reward memiliki batas akses yang berbeda. Metadata interaksi bisa terlihat pada server atau chain. Aplikasi tidak bisa menarik kembali salinan yang sudah didekripsi. [Arsitektur](backend/docs/architecture.md) menjelaskan siapa yang dapat membaca setiap artefak. [Panduan operasional](backend/docs/operations.md) menjelaskan pemulihan, retensi, sengketa dan respons insiden.
+Report encryption, wallet authorization and reward computation each have their own access limits. The server or the chain can see interaction metadata. The app can't take back a copy that someone already decrypted. [Architecture](backend/docs/architecture.md) explains who can read each artifact. The [operations guide](backend/docs/operations.md) covers recovery, retention, disputes and incident response.

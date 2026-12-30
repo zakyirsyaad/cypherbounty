@@ -24,10 +24,17 @@ const steps = [
   },
   {
     label: "Severity", title: "The triager sets the severity, the contract picks the reward",
-    description: "The triager reads the report and sends an encrypted severity, here High. The contract selects the matching reward and locks it in the same transaction.",
-    facts: [secret("Severity", "High"), secret("Reward locked", token(trace.first)), secret("Still available", token(trace.afterFirst)),
-      open("Reservation", label(trace.reservedStatus))],
-    note: "Everyone sees that a reward was locked and for which wallet. If the values were public, attackers would also learn that a High bug is still open. The customer can’t lower the amount, and the triager never sees it.",
+    description: "The triager reads the report and sends an encrypted severity, here High. The contract selects the matching reward and takes it out of the available balance in the same transaction.",
+    facts: [secret("Severity", "High"), secret("Reward set aside", token(trace.first)), secret("Still available", token(trace.whilePending)),
+      open("Reservation", label(trace.pendingStatus))],
+    note: "Everyone sees that a reward was authorized and for which wallet. If the values were public, attackers would also learn that a High bug is still open. The customer can’t lower the amount, and the triager never sees it.",
+    action: "Send the signed result",
+  },
+  {
+    label: "Finalize", title: "A second transaction publishes the result, not the amount",
+    description: "The contract compared two encrypted numbers, so it doesn’t know yet whether the reward fit the balance. Zama decrypts only that result and signs it. Anyone can send the signed result, and the contract checks the signature before it updates the status.",
+    facts: [secret("Reward locked", token(trace.first)), open("Signed result", "Success"), open("Reservation", label(trace.reservedStatus))],
+    note: "No funds move in this transaction. The opening, top-up, retry and claim in this demo are finalized the same way, and the other steps show the state after that. The triager can now send the customer an encrypted summary of the bug.",
     action: "Review a Critical report",
   },
   {
@@ -78,7 +85,8 @@ export function Walkthrough() {
       <table aria-label={"Step " + (index + 1) + " values"}>
         <thead><tr><th scope="col">Data</th><th scope="col">Test value</th><th scope="col">Public view</th></tr></thead>
         <tbody>{step.facts.map(({ name, value, open: published }) => {
-          const tone = !published ? undefined : value === "Needs funds" ? styles.declined : styles.good;
+          const waiting = value === label(trace.pendingStatus);
+          const tone = !published || waiting ? undefined : value === "Needs funds" ? styles.declined : styles.good;
           return <tr key={name}><th scope="row">{name}</th><td className={tone}>{value}</td>
             <td className={published ? tone : styles.hidden}>{published ? value :
               <span><LockKeyhole size={14} aria-hidden/>Encrypted</span>}</td></tr>;

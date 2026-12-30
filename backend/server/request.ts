@@ -3,8 +3,9 @@ import { createHash, randomBytes } from "node:crypto";
 import { isIPv4, isIPv6 } from "node:net";
 import { z } from "zod";
 import { getAddress, isAddress, type Address } from "viem";
+import { bindProblem, ConfigurationError, headerProblem, loopback } from "./config";
 import { db } from "./db";
-
+import { logFailure } from "./log";
 import { Problem } from "./problem";
 export { Problem };
 type Limited = "nonce" | "submit" | "deploy" | "receipt" | "proof" | "handoff" | "note" | "disclosure";
@@ -29,25 +30,15 @@ export function json(data: unknown, status = 200) {
   return NextResponse.json(data, { status, headers: { "cache-control": "private, no-store", vary: "Cookie" } });
 }
 
-// Keep only values that cannot carry user text, such as "ECONNREFUSED" or a PostgreSQL code.
-const label = (value: unknown) => typeof value === "string" && /^[A-Za-z0-9_]{1,40}$/.test(value) ? value : undefined;
-
-function logFailure(error: unknown, req: NextRequest) {
-  const reference = randomBytes(4).toString("hex");
-  const { name, code } = (error ?? {}) as { name?: unknown; code?: unknown };
+export function fail(error: unknown, req: NextRequest) {
+  if (error instanceof Problem && error.cause === undefined) return json({ error: error.message }, error.status);
+  if (error instanceof z.ZodError || error instanceof SyntaxError) return json({ error: "Invalid request." }, 400);
   const route = req.nextUrl.pathname.replace(/0x[0-9a-f]+/gi, ":vault").replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, ":id")
     .replace(/[^\w/:.-]/g, "").slice(0, 120);
-  // Error messages can hold RPC parameters or a database address, so they stay out of the log.
-  console.error(JSON.stringify({ reference, method: req.method, route, name: label(name), code: label(code) }));
-  return reference;
-}
-
-export function fail(error: unknown, req: NextRequest) {
-  if (error instanceof Problem) return json({ error: error.message }, error.status);
-  if (error instanceof z.ZodError || error instanceof SyntaxError) return json({ error: "Invalid request." }, 400);
-  const reference = logFailure(error, req);
-  const response = json({ error: "Service unavailable. Check the network and report database, then retry. " +
-    "Reference " + reference + "." }, 503);
+  const [message, status, reason] = error instanceof Problem ? [error.message, error.status, error.cause] :
+    ["Service unavailable. Check the network and report database, then retry.", 503, error];
+  const reference = logFailure(reason, { method: req.method, route });
+  const response = json({ error: message + " Reference " + reference + "." }, status);
   response.headers.set("x-cb-reference", reference);
   return response;
 }
@@ -64,8 +55,6 @@ function network(ip: string) {
   return [...groups(head), ...zeros, ...groups(tail)].slice(0, 4).map(part => parseInt(part, 16).toString(16)).join(":");
 }
 
-const loopback = (host: string) => ["localhost", "127.0.0.1"].includes(host);
-
 /** Identify the caller's network before sign-in, when the wallet address in the request is still unproven. */
 export function clientNetwork(req: NextRequest, origin: string) {
   const header = process.env.CIPHERBOUNTY_CLIENT_IP_HEADER;
@@ -74,8 +63,8 @@ export function clientNetwork(req: NextRequest, origin: string) {
     // The start command must name the address, because Next listens on every interface by default.
     const local = loopback(new URL(origin).hostname);
     if (local && loopback(process.env.CIPHERBOUNTY_BIND ?? "")) return null;
-    throw new Error(local ? "Set CIPHERBOUNTY_BIND to a loopback address, or CIPHERBOUNTY_ORIGIN for other callers" :
-      "Set CIPHERBOUNTY_CLIENT_IP_HEADER to the client address header of the hosting proxy");
+    throw local ? new ConfigurationError("CIPHERBOUNTY_BIND", bindProblem) :
+      new ConfigurationError("CIPHERBOUNTY_CLIENT_IP_HEADER", headerProblem);
   }
   return forwardedNetwork(req, header);
 }
@@ -83,23 +72,23 @@ export function clientNetwork(req: NextRequest, origin: string) {
 function forwardedNetwork(req: NextRequest, header: string) {
   // Earlier entries in a forwarded list come from the caller and can be made up.
   const client = network(req.headers.get(header)?.split(",").at(-1)?.trim() ?? "");
-  if (!client) throw new Error("CIPHERBOUNTY_CLIENT_IP_HEADER does not contain an address");
+  if (!client) throw new ConfigurationError("CIPHERBOUNTY_CLIENT_IP_HEADER", "does not contain an address");
   return digest(client);
 }
 
-const readLimit = 300, readWindow = 60_000;
-const reads = { since: 0, counts: new Map<string, number>() };
+const requestLimit = 300, requestWindow = 60_000;
+const requests = { since: 0, counts: new Map<string, number>() };
 
-/** Counted in memory, so a flood of anonymous reads adds no database writes. */
-export function limitReads(req: NextRequest, now = Date.now()) {
+/** Covers every API request. Counted in memory, so a flood adds no database work. */
+export function limitRequests(req: NextRequest, now = Date.now()) {
   const header = process.env.CIPHERBOUNTY_CLIENT_IP_HEADER;
   // Only a loopback server may run without this header. Sign-in enforces that.
   if (!header) return;
   const client = forwardedNetwork(req, header);
-  if (now - reads.since >= readWindow) { reads.counts.clear(); reads.since = now; }
-  const count = (reads.counts.get(client) ?? 0) + 1;
-  reads.counts.set(client, count);
-  if (count > readLimit) throw new Problem(429, "Too many requests. Wait a minute and try again.");
+  if (now - requests.since >= requestWindow) { requests.counts.clear(); requests.since = now; }
+  const count = (requests.counts.get(client) ?? 0) + 1;
+  requests.counts.set(client, count);
+  if (count > requestLimit) throw new Problem(429, "Too many requests. Wait a minute and try again.");
 }
 
 export function originFor(req: NextRequest) {

@@ -8,9 +8,9 @@ import { explorer, short } from "@shared/program";
 import styles from "@/app/overview.module.css";
 
 const roles = {
-  Public: "Anyone can check the wallet addresses, timing, payment status and minimum rewards. Minting, wrapping and unwrapping test tokens also reveal those amounts.",
+  Public: "Anyone can check the wallet addresses, timing, payment status and minimum rewards. Minting, wrapping and unwrapping test tokens also reveal those amounts. The script behind this payout deposited everything it wrapped, so its first deposit can be guessed.",
   Customer: "The customer sets one reward per severity when the program opens. They can match a reward to its severity. They can’t open the technical report.",
-  Triager: "The assigned triager reads the report and sends an encrypted severity. The contract locks the matching reward without showing them the amount.",
+  Triager: "The triager is the reviewer that the customer picked. They read the report and send an encrypted severity. The contract locks the matching reward without showing them the amount.",
   Researcher: "The author reads their report and can reveal the reward once the contract locks it. The customer can’t lower it afterwards.",
 };
 type Role = keyof typeof roles;
@@ -46,7 +46,8 @@ export function RolePreview() {
           <code>{short(payout.transactions.finalizeClaim)}</code><ArrowUpRight size={15} aria-hidden/>
         </a>
       </div>
-      <p>Paid through this web app on BSC Testnet, in the Browser V3 program. The report was synthetic and the values are disclosed.</p>
+      <p>A script clicked through this web app to pay this reward on BSC Testnet, in the Browser V3 program.
+        The report was synthetic and the values are disclosed.</p>
       <dl aria-label={role + " access"}>
         <div><dt>Claim status</dt><dd className={styles.paid}>Paid</dd></div>
         <Field label="Bug report" value={(researcher || triager) && "Readable"}/>

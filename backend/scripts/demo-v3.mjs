@@ -4,8 +4,8 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { envelopeReaders, roles } from "./envelopes.mjs";
 
-const needsFunds = 3, reserved = 4, paid = 6;
-const steps = ["deposit", "first", "afterFirst", "second", "waitingStatus", "whileWaiting", "afterTopUp", "locked",
+const reserving = 2, needsFunds = 3, reserved = 4, paid = 6;
+const steps = ["deposit", "pendingStatus", "whilePending", "first", "afterFirst", "second", "waitingStatus", "whileWaiting", "afterTopUp", "locked",
   "reservedStatus", "remaining", "paidStatus", "paid"];
 const caseFields = ["balance", "severity", "reward", "status", "available"];
 const amounts = ["rewards", "severity", "budget", "waiting", "reward", "paid", "earnings"];
@@ -27,11 +27,14 @@ function single(read, field) {
 const demo = runTest("test_GuidedDemoV3");
 const trace = Object.fromEntries(steps.map(field => [field, Number(single(demo, field))]));
 assert.equal(trace.deposit - trace.first, trace.afterFirst);
+// The reward leaves the available balance before anyone finalizes the result.
+assert.equal(trace.whilePending, trace.afterFirst);
 assert.ok(trace.second > trace.afterFirst);
 assert.equal(trace.whileWaiting, trace.afterFirst);
 assert.deepEqual([trace.locked, trace.paid], [trace.second, trace.second]);
 assert.equal(trace.afterTopUp - trace.locked, trace.remaining);
-assert.deepEqual([trace.waitingStatus, trace.reservedStatus, trace.paidStatus], [needsFunds, reserved, paid]);
+assert.deepEqual([trace.pendingStatus, trace.waitingStatus, trace.reservedStatus, trace.paidStatus],
+  [reserving, needsFunds, reserved, paid]);
 
 const playground = runTest("test_PlaygroundCasesV3");
 const columns = caseFields.map(playground);

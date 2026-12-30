@@ -130,7 +130,9 @@ export function createActivityReader(rpc = chain, readReceipt = createReceiptRea
       Number(b.block) - Number(a.block) || b.logIndex - a.logIndex);
     const present = new Set(entries.map(event => event.hash));
     const partial = recent.status === "rejected" || hashes.some(hash => !present.has(hash));
-    if (!entries.length && partial) throw new Error("Activity unavailable");
+    if (!entries.length && partial) {
+      throw new Error("Activity unavailable", { cause: recent.status === "rejected" ? recent.reason : undefined });
+    }
     return { entries: entries.slice(0, 20), partial };
   }
 

@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { NextRequest } from "next/server";
 import { sharedReads } from "../../backend/server/shared-reads.ts";
-import { limitReads } from "../../backend/server/request.ts";
+import { configurationProblems } from "../../backend/server/config.ts";
+import { limitRequests } from "../../backend/server/request.ts";
 import { rpcUrls } from "../../backend/shared/network.ts";
 import { dataSeedUrl, publicNodeUrl } from "../../backend/packages/chain/src/history.ts";
 
@@ -84,8 +85,8 @@ test("checking receipts again after an RPC failure reads the RPC again", async t
   assert.equal(await check(), 2 * first);
 });
 
-test("public reads are limited per network once the proxy header is set", t => {
-  const from = (ip, now) => limitReads(new NextRequest("https://bounty.example/api/programs",
+test("API requests are limited per network once the proxy header is set", t => {
+  const from = (ip, now) => limitRequests(new NextRequest("https://bounty.example/api/programs",
     { headers: ip ? { "x-real-ip": ip } : {} }), now);
   for (let i = 0; i < 400; i++) from("203.0.113.7", 0);
   process.env.CIPHERBOUNTY_CLIENT_IP_HEADER = "x-real-ip";
@@ -105,4 +106,27 @@ test("a configured RPC comes before the public ones", () => {
   // The value can hold an access key, so the error must not repeat it.
   assert.throws(() => rpcUrls("wss://rpc.example/secret-key"), error =>
     /CIPHERBOUNTY_RPC/.test(error.message) && !error.message.includes("secret-key"));
+});
+
+test("settings that would break requests later are named at startup", () => {
+  const names = env => configurationProblems(env).map(text => text.split(" ")[0]);
+  const hosted = { CIPHERBOUNTY_ORIGIN: "https://bounty.example", CIPHERBOUNTY_CLIENT_IP_HEADER: "x-real-ip" };
+  assert.deepEqual(names({ CIPHERBOUNTY_BIND: "127.0.0.1" }), []);
+  assert.deepEqual(names({ ...hosted, CIPHERBOUNTY_BIND: "0.0.0.0", CIPHERBOUNTY_RPC: "https://rpc.example/key",
+    CIPHERBOUNTY_DATABASE_URL: "postgresql://db.example/reports" }), []);
+  assert.deepEqual(names({}), ["CIPHERBOUNTY_BIND"]);
+  assert.deepEqual(names({ CIPHERBOUNTY_BIND: "0.0.0.0" }), ["CIPHERBOUNTY_BIND"]);
+  assert.deepEqual(names({ CIPHERBOUNTY_BIND: "0.0.0.0", CIPHERBOUNTY_CLIENT_IP_HEADER: "x-real-ip" }), ["CIPHERBOUNTY_BIND"]);
+  assert.deepEqual(names({ CIPHERBOUNTY_BIND: "127.0.0.1", PORT: "3097" }), []);
+  assert.deepEqual(names({ CIPHERBOUNTY_BIND: "127.0.0.1", PORT: "8080" }), ["PORT"]);
+  assert.deepEqual(names({ CIPHERBOUNTY_ORIGIN: "http://localhost:3102", CIPHERBOUNTY_BIND: "127.0.0.1", PORT: "3102" }), []);
+  assert.deepEqual(names({ CIPHERBOUNTY_ORIGIN: "https://bounty.example" }), ["CIPHERBOUNTY_CLIENT_IP_HEADER"]);
+  for (const origin of ["bounty.example", "https://bounty.example/", "https://bounty.example/app", "http://bounty.example"]) {
+    assert.deepEqual(names({ ...hosted, CIPHERBOUNTY_ORIGIN: origin }), ["CIPHERBOUNTY_ORIGIN"], origin);
+  }
+  assert.deepEqual(names({ ...hosted, CIPHERBOUNTY_CLIENT_IP_HEADER: "x real ip" }), ["CIPHERBOUNTY_CLIENT_IP_HEADER"]);
+  const secrets = configurationProblems({ ...hosted, CIPHERBOUNTY_RPC: "wss://rpc.example/hunter2",
+    CIPHERBOUNTY_LOG_RPC: "hunter2", CIPHERBOUNTY_DATABASE_URL: "mysql://hunter2@db.example" });
+  assert.equal(secrets.length, 3);
+  assert.equal(secrets.join().includes("hunter2"), false);
 });

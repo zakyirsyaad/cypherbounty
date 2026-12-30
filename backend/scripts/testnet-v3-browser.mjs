@@ -286,7 +286,10 @@ const phases = {
   async prove() {
     const owner = await open("sponsor", programPath() + "/customer", "Customer");
     await button(owner, "Funding").click();
-    if (!done("proveFunds")) await perform(owner, "sponsor", "proveFunds", "proveFunds", () => button(owner, "Prove funds").click());
+    if (!done("proveFunds")) await perform(owner, "sponsor", "proveFunds", "proveFunds", async () => {
+      await button(owner, "Prove funds").click();
+      await button(owner, "Publish result").click();
+    });
     await finalize(owner, "sponsor", "finalizeProof", "Finalize funds proof");
     await owner.getByText(/available balance covers one Critical reward/).waitFor();
     await reveal(owner, "Available balance", "7");

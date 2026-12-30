@@ -933,7 +933,11 @@ contract ProgramEscrowV3Test is TestFhevm {
         _open(50 * UNIT);
         assertTrue(escrow.fundsProven());
         _logAvailable("deposit");
-        _reward(A, HIGH);
+        _authorize(A, HIGH);
+        _logStatus("pendingStatus", A);
+        _logAvailable("whilePending");
+        _settleAward(A, SUCCESS);
+        _assertStatus(A, ProgramEscrowV3.Status.Reserved);
         _logReward("first", A);
         _logAvailable("afterFirst");
         _claim(A);

@@ -39,6 +39,30 @@ test("an unusual error code or thrown value cannot put text into the log",t=>{
   assert.equal(lines.length,2);
 });
 
+test("a failure behind a friendly message is logged with the reference that the user sees",async t=>{
+  const lines = [];
+  t.mock.method(console,"error",line=>lines.push(line));
+  const cause = Object.assign(new Error("Timeout at "+secret),{name:"TimeoutError",cause:{name:"SocketError"}});
+  const response = fail(new Problem(503,"Could not check BSC Testnet.",{cause}),request("demo/access"));
+  const entry = JSON.parse(lines[0]);
+  assert.deepEqual([response.status,lines.length,entry.name,entry.cause],[503,1,"TimeoutError","SocketError"]);
+  assert.equal((await response.json()).error,"Could not check BSC Testnet. Reference "+entry.reference+".");
+  assert.equal(response.headers.get("x-cb-reference"),entry.reference);
+  assert.equal(lines[0].includes("hunter2"),false);
+});
+
+test("the log names a missing setting and a full database pool",t=>{
+  const lines = [];
+  t.mock.method(console,"error",line=>lines.push(JSON.parse(line)));
+  try { clientNetwork(request("auth/nonce"),"https://bounty.example"); }
+  catch (error) { fail(error,request("auth/nonce")); }
+  // pg-pool reports this without a code.
+  fail(new Error("timeout exceeded when trying to connect"),request("programs"));
+  fail(new Error("constructor"),request("programs"));
+  assert.deepEqual(lines.map(({name,code})=>[name,code]),[
+    ["ConfigurationError","CIPHERBOUNTY_CLIENT_IP_HEADER"],["Error","DATABASE_POOL_TIMEOUT"],["Error",undefined]]);
+});
+
 test("expected problems are answered without a log entry",t=>{
   const log = t.mock.method(console,"error",()=>{});
   assert.equal(fail(new Problem(409,"Changed."),request("reports")).status,409);

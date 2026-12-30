@@ -129,6 +129,16 @@ test("a V3 program opens with proven rewards, waits for funds, and pays without 
     await writer.locator("textarea[name=description]").fill("The local sandbox label was delayed.");
     await writer.locator("[name=expected]").fill("Display the latest status.");
     await writer.getByRole("checkbox").check();
+    // A limit is a definite refusal, so the author can edit the report instead of being asked to check for a receipt.
+    const limited = "You already have 10 reports waiting in this program.";
+    await writer.route(/\/reports$/,route=>route.request().method()==="POST" ?
+      route.fulfill({status:429,json:{error:limited}}) : route.fallback());
+    await button(writer,"Encrypt & submit").click();
+    await writer.getByText(limited).waitFor();
+    await writer.locator("[name=expected]").fill("Display the latest status after a refresh.");
+    assert.equal(await writer.getByText(/No receipt found|signed version is locked/).count(),0);
+    await writer.unroute(/\/reports$/);
+    await writer.getByText("Draft saved on this device for 24 hours.").waitFor();
     await button(writer,"Encrypt & submit").click();
     await writer.getByText("Report submitted",{exact:true}).waitFor();
 
@@ -192,6 +202,10 @@ test("a V3 program opens with proven rewards, waits for funds, and pays without 
     // The customer's own unanswered proof does not hold the claim back.
     await button(owner,"Funding").click();
     await button(owner,"Prove funds").click();
+    await owner.getByRole("dialog",{name:"Publish the result?"}).getByText(/shows that your balance is below one Critical reward/).waitFor();
+    await accessible(owner);
+    await screenshot(owner,"v3-proof-dialog",{fullPage:false});
+    await button(owner,"Publish result").click();
     await button(owner,"Finalize funds proof").waitFor();
     await link(writer,"View my reports").click();
     await key(writer,author);

@@ -86,7 +86,8 @@ export function reportDraft(project: Project, account: Address, secret: PrivateK
     attempt = draft.attempt;
     return draft;
   }
-  async function save(data: FormData, identity = attempt) {
+  /** Keeps the current submission attempt, unless the caller passes another one or null. */
+  async function save(data: FormData, identity: SubmissionAttempt | null | undefined = attempt) {
     const current = ++revision;
     const expires = Date.now() + draftLifetime;
     const persist = async () => {
@@ -95,10 +96,10 @@ export function reportDraft(project: Project, account: Address, secret: PrivateK
       if (current !== revision) return;
       // FormData omits selects whose current option is a disabled placeholder.
       const fields = Object.fromEntries(["title","scope","severity","description","expected"].map(k => [k,data.get(k) ?? ""]));
-      const ciphertext = await sealDraft(name, reviewer, expires, {...fields,files}, secret, identity);
+      const ciphertext = await sealDraft(name, reviewer, expires, {...fields,files}, secret, identity ?? undefined);
       if (current === revision) {
         replace(JSON.stringify({expires,ciphertext}));
-        attempt = identity;
+        attempt = identity ?? undefined;
       }
     };
     const job = persist();

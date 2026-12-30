@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { LockKeyhole } from "lucide-react";
 import { chain } from "@shared/network";
 import { automatic, escrowAt, fundsBusy, severities, token, tokenAbi, type PerSeverity } from "@shared/program";
-import { checkOpening, wrapHint } from "@/lib/opening";
+import { addWrap, checkOpening, depositHint, wrapHint } from "@/lib/opening";
 import { withZama, withZamaV3 } from "@/lib/transactions";
 import { CopyAddress, Dialog, Retry } from "./common";
 import { PrepareTokens } from "./escrow-tools";
@@ -46,6 +46,7 @@ export function Funding() {
   const blocked = busy || fundsBusy(program, project) || !operator.data;
   const terms = opening ? checkOpening(project, table, value) : undefined;
   const ready = terms ? terms.ready : validAmount(value);
+  const exposed = depositHint(value, wrapped, max);
   async function deposit() {
     setReview(false);
     const ok = await (opening ?
@@ -65,8 +66,8 @@ export function Funding() {
         {permitted && !finalizing ? <>
           <h2>{opening ? "Open the program" : "Add funds"}</h2>
           <p>You’ll need tBNB for gas. Each step requires a separate wallet confirmation.</p>
-          <PrepareTokens onWrapped={setWrapped}/>
-          {wrapped && <p className="hint" role="status">{wrapHint(wrapped, opening)}</p>}
+          <PrepareTokens onWrapped={amount => setWrapped(total => addWrap(total, amount))}/>
+          {wrapped && <p className="hint" role="status">{wrapHint(wrapped, opening, project.minimums)}</p>}
         </> : finalizing ? <>
           <h2>{request === "Opening" ? "Finish opening" : "Finish your deposit"}</h2>
           <p>The escrow received your request. Finalize the result once the proof is ready. You can revoke access now.</p>
@@ -113,6 +114,7 @@ export function Funding() {
       <p>{opening ? "Open " + title + " with these rewards. They stay fixed for the life of the program, and the triager’s severity decides which one is locked." :
         "Deposit " + value + " cUSDCMock into " + title + "."} Check the escrow address before signing.</p>
       <CopyAddress value={escrow.address} full/>
+      {exposed && <p className="notice" role="alert">{exposed}</p>}
       <button className="btn" disabled={blocked || !ready} onClick={deposit}>{opening ? "Open program" : "Deposit funds"}</button>
     </Dialog>}
   </>;

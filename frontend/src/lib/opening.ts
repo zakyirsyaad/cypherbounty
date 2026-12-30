@@ -1,5 +1,5 @@
 import { parseAmount } from "@chain/src/input";
-import { severities, type PerSeverity, type Policy } from "@shared/program";
+import { display, severities, type PerSeverity, type Policy } from "@shared/program";
 
 export type OpeningCheck = { rewards: PerSeverity<string | undefined>; deposit?: string; ready: boolean };
 const invalid = "Enter a positive amount with up to six decimal places.";
@@ -30,8 +30,35 @@ export function checkOpening({ minimums, cap }: Pick<Policy, "minimums" | "cap">
     ready: [...table, deposit].every(Boolean) && !shortfall && rewards.every(problem => !problem) };
 }
 
+/** If less than this is wrapped, a proof that passes after one locked reward rules out Critical. */
+const safeWrap = (minimums: PerSeverity<string>) => 2n * parseAmount(minimums[3]);
+
+/** One wrap is capped, so a deposit can come from several. Observers add them up too. */
+export const addWrap = (total: string, amount: string) =>
+  display((total ? parseAmount(total) : 0n) + parseAmount(amount));
+
 /** The wrap is public, so an equal deposit would publish the balance. */
-export function wrapHint(wrapped: string, opening: boolean) {
-  return "Everyone can see that you wrapped " + wrapped + " cUSDCMock. Deposit less to keep the program balance private" +
+export function wrapHint(wrapped: string, opening: boolean, minimums?: PerSeverity<string>) {
+  const hint = "Everyone can see that you wrapped " + wrapped + " cUSDCMock. Deposit less to keep the program balance private" +
     (opening ? ", but enough for one Critical reward." : ".");
+  if (!opening || !minimums || parseAmount(wrapped) >= safeWrap(minimums)) return hint;
+  return hint + " Wrap at least " + display(safeWrap(minimums)) + " in total. With less, a proof of funds that passes " +
+    "after one locked reward tells everyone that the bug wasn’t Critical.";
+}
+
+/** The last thing to read before signing a deposit that public data already gives away. */
+export function depositHint(deposit: string, wrapped: string, balance?: string | null) {
+  const amount = read(deposit);
+  if (!amount) return undefined;
+  if (amount === read(wrapped)) {
+    return "This is exactly what you just wrapped, and the wrap is public. Everyone can work out the deposit. Go back and deposit less to keep it private.";
+  }
+  if (balance && amount === read(balance)) {
+    return "This is your whole wallet balance. If it all came from public wraps, everyone can work out the deposit. Go back and deposit less to keep it private.";
+  }
+}
+
+export function proofHint(minimums: PerSeverity<string>) {
+  return "If your public wraps add up to less than " + display(safeWrap(minimums)) +
+    " cUSDCMock, a proof that passes after one locked reward tells everyone that the bug wasn’t Critical.";
 }

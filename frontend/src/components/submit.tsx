@@ -109,6 +109,11 @@ function Form({ session, secret, reviewer, paused, proven, beforeLock, blocked, 
       if (receipt.id !== id) throw new Error();
       finish(id);
     } catch (err) {
+      // A limit refuses a new report before the server stores it. An earlier attempt may still have arrived.
+      if (sending && !attempt && err instanceof RequestError && err.status === 429) {
+        prepared.current = null;
+        await draft.release(formData).catch(() => undefined);
+      }
       if (!sending || err instanceof RequestError) setError(errorLabel(err));
     }
     finally { setBusy(""); }

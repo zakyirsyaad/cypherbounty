@@ -11,7 +11,9 @@ test("a real unavailable registry leaves the four example programs readable", {t
   const base = "http://127.0.0.1:3102";
   const server = spawn(process.execPath,["node_modules/next/dist/bin/next","start","frontend","-H","127.0.0.1","-p","3102"],
     {env:{...process.env,CIPHERBOUNTY_ORIGIN:base,CIPHERBOUNTY_DATABASE_URL:"postgresql://127.0.0.1:1/no_database",
-      NEXT_TELEMETRY_DISABLED:"1"},stdio:"ignore"});
+      NEXT_TELEMETRY_DISABLED:"1"},stdio:["ignore","ignore","pipe"]});
+  let log = "";
+  server.stderr.on("data",chunk=>{ log += chunk; });
   let browser;
   try {
     for (let i=0; i<70; ++i) {
@@ -20,6 +22,9 @@ test("a real unavailable registry leaves the four example programs readable", {t
       await delay(150);
     }
     assert.equal((await fetch(base+"/api/programs")).status,503);
+    // This server doesn't say where it listens, so sign-in would fail. The log says so before anyone tries.
+    assert.match(log,/Check the server settings: CIPHERBOUNTY_BIND must be a loopback address/);
+    assert.match(log,/"route":"\/api\/programs","name":"\w+","code":"ECONNREFUSED"/);
     browser = await launch();
     const context = await browser.newContext({viewport:{width:1280,height:900},reducedMotion:"reduce"});
     await context.route(explorer+"/**",route=>route.fulfill({contentType:"text/plain",body:"Explorer destination"}));

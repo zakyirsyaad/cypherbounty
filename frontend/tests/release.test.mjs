@@ -237,6 +237,13 @@ test("sponsor prepares only missing test tokens and is told to deposit less than
   await amount.fill("1");
   await button(page,"Review deposit").click();
   await page.getByText(/Deposit 1 cUSDCMock/).waitFor();
+  assert.equal(await page.getByText(/exactly what you just wrapped/).count(),0);
+  await page.keyboard.press("Escape");
+  await amount.fill("1.25");
+  await button(page,"Review deposit").click();
+  await page.getByText(/This is exactly what you just wrapped/).waitFor();
+  await layout(page); await accessible(page);
+  await screenshot(page,"sponsor-exposed-deposit",{fullPage:false});
   await page.keyboard.press("Escape");
   await button(page,"Dark mode").click();
   await layout(page); await accessible(page);

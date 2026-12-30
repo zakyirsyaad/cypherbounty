@@ -1,8 +1,9 @@
 import type { Address } from "viem";
 import type { DashboardGroup, DashboardReport } from "@shared/program";
 import { db } from "./db";
+import { logFailure } from "./log";
 import { getProgram } from "./programs";
-import { json } from "./request";
+import { json, Problem } from "./request";
 
 type Row = DashboardReport & {vault: Address; triager: Address; epoch: number};
 
@@ -23,7 +24,10 @@ export async function dashboard(wallet: Address) {
   for (let i=0; i<entries.length; i+=4) {
     result.push(...await Promise.all(entries.slice(i,i+4).map(async ([vault,items])=>{
       // Fail closed per vault while preserving access to other programs.
-      const project = await getProgram(vault).catch(()=>null);
+      const project = await getProgram(vault).catch(error=>{
+        if (!(error instanceof Problem)) logFailure(error,{task:"check program for dashboard"});
+        return null;
+      });
       if (!project) return {project:await getProgram(vault,false),reports:null};
       return {project,reports:items.map(({id,state,awardId,triager,epoch,consentDeadline})=>({
         id,state,consentDeadline,awardId:awardId ?? undefined,
