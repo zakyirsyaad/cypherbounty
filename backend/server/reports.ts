@@ -1,4 +1,5 @@
 import { readKey } from "openpgp";
+import type { PoolClient } from "pg";
 import { maxEnvelope } from "./envelope";
 import { registered, sealedFor } from "./keys";
 import { z } from "zod";
@@ -7,7 +8,7 @@ import { awardConsentTypedData } from "@chain/src/input";
 import { chain } from "@shared/network";
 import { approvalStatement, escrowAt, keyStatement, reviewOpen, rotates, sandbox, type Project } from "@shared/program";
 import { snapshot } from "./chain";
-import { db } from "./db";
+import { db, transaction } from "./db";
 import { authorizedCase } from "./lifecycle";
 import { json, Problem, rateLimit, requireRole, signature, type LoginRole } from "./request";
 
@@ -100,11 +101,10 @@ const backlog = { author: 10, program: 500 };
 
 /**
  * Only a triager's decision shrinks this backlog, so strangers can't grow a program without end.
- * Two reports sent at the same moment can both pass. The per-minute limit keeps that small.
  */
-async function checkBacklog(wallet: Address, { address, triagerEpoch = 1 }: Project) {
+async function checkBacklog(wallet: Address, { address, triagerEpoch = 1 }: Project, client: Pick<PoolClient, "query"> = db) {
   // A new triager can't decide on reports from before the change, so those don't count.
-  const { rows: [open] } = await db.query<{ own: number; total: number }>(
+  const { rows: [open] } = await client.query<{ own: number; total: number }>(
     `SELECT (count(*) FILTER (WHERE author=$2))::int AS own, count(*)::int AS total FROM reports
      WHERE vault=$1 AND review_epoch=$3 AND state IN ('Submitted','In review')`, [address, wallet, triagerEpoch]);
   if (open.own >= backlog.author) {
@@ -123,7 +123,7 @@ export async function submit(wallet: Address, data: unknown, project = sandbox, 
   const { id, ciphertext, consent: signed } = report.parse(data);
   await rateLimit(wallet, "submit");
   const sealed = await sealedFor(ciphertext, project, wallet, triager, true);
-  const sameSubmission = () => db.query(
+  const sameSubmission = (client: Pick<PoolClient, "query"> = db) => client.query(
     `SELECT 1 FROM reports WHERE id=$1 AND vault=$2 AND author=$3 AND award_id=$4 AND
         consent_nonce=$5 AND deadline=$6 AND signature=$7 AND ciphertext=$8`,
     [id, vault, wallet, signed.awardId, signed.nonce, signed.deadline, signed.signature, sealed]);
@@ -131,21 +131,24 @@ export async function submit(wallet: Address, data: unknown, project = sandbox, 
   await checkBacklog(wallet, project);
   await verifyConsent(wallet, signed, vault, rpc);
   if ((await snapshot(project, rpc)).phase !== "Open") throw new Problem(409, "Report intake is closed.");
-  const result = await db.query(
-    `WITH created AS (
-      INSERT INTO reports(id,vault,author,triager,ciphertext,award_id,consent_nonce,deadline,signature,review_epoch)
-      SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10 WHERE $11 OR EXISTS (
-        SELECT 1 FROM programs WHERE vault=$2 AND triager_epoch=$10 AND active_triager=$4 AND approved_fingerprint IS NOT NULL)
-      ON CONFLICT DO NOTHING RETURNING id,revision,state,author)
-     INSERT INTO report_events(report_id,revision,state,actor,kind)
-     SELECT id,revision,state,author,'state' FROM created`,
-    [id, vault, wallet, triager, sealed, signed.awardId, signed.nonce, signed.deadline, signed.signature,
-      project.triagerEpoch ?? 1, !rotates(project)]);
-  if (!result.rowCount) {
-    if ((await sameSubmission()).rowCount) return json({ id });
-    throw new Problem(409, "Report or consent already submitted. Check My reports.");
-  }
-  return json({ id }, 201);
+  return transaction(async client => {
+    // Count and store under one lock per program, so simultaneous reports can't share the last place.
+    await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,98))", [vault]);
+    if ((await sameSubmission(client)).rowCount) return json({ id });
+    await checkBacklog(wallet, project, client);
+    const result = await client.query(
+      `WITH created AS (
+        INSERT INTO reports(id,vault,author,triager,ciphertext,award_id,consent_nonce,deadline,signature,review_epoch)
+        SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10 WHERE $11 OR EXISTS (
+          SELECT 1 FROM programs WHERE vault=$2 AND triager_epoch=$10 AND active_triager=$4 AND approved_fingerprint IS NOT NULL)
+        ON CONFLICT DO NOTHING RETURNING id,revision,state,author)
+       INSERT INTO report_events(report_id,revision,state,actor,kind)
+       SELECT id,revision,state,author,'state' FROM created`,
+      [id, vault, wallet, triager, sealed, signed.awardId, signed.nonce, signed.deadline, signed.signature,
+        project.triagerEpoch ?? 1, !rotates(project)]);
+    if (!result.rowCount) throw new Problem(409, "Report or consent already submitted. Check My reports.");
+    return json({ id }, 201);
+  });
 }
 
 export async function reports(wallet: Address, view: string | null, project = sandbox, reportId?: string) {

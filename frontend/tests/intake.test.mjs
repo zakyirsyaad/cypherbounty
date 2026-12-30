@@ -35,12 +35,28 @@ test("undecided reports are limited per researcher and per program", async t => 
   const { reviewer } = await (await approveKey(sponsor.address, { fingerprint,
     signature: await sponsor.signMessage({ message: approvalStatement(project, fingerprint) }) }, project)).json();
 
-  const id = randomUUID(), awardId = word(), deadline = Math.floor(Date.now() / 1000) + 1800;
+  const deadline = Math.floor(Date.now() / 1000) + 1800;
   const fields = { title: "Sample", description: "An example report.", expected: "Refresh.", scope: "Wallet", severity: "Low" };
-  const payload = { id, ciphertext: await sealReport(id, awardId, author.address, fields, writer.key, reviewer, project),
-    consent: { awardId, nonce: "1000", deadline, signature: await author.signTypedData(awardConsentTypedData(vault,
-      { recipient: author.address, awardId, nonce: 1000n, deadline: BigInt(deadline) })) } };
-  const send = () => submit(author.address, payload, project, rpcFor(project));
+  async function prepare(nonce) {
+    const id = randomUUID(), awardId = word();
+    return { id, ciphertext: await sealReport(id, awardId, author.address, fields, writer.key, reviewer, project),
+      consent: { awardId, nonce, deadline, signature: await author.signTypedData(awardConsentTypedData(vault,
+        { recipient: author.address, awardId, nonce: BigInt(nonce), deadline: BigInt(deadline) })) } };
+  }
+  const payload = await prepare("1000");
+  const send = (data = payload, rpc = rpcFor(project)) => submit(author.address, data, project, rpc);
+  // Holds every submission at its first chain read, after the early count, until all have arrived.
+  function together(...payloads) {
+    const { promise, resolve } = Promise.withResolvers();
+    let arrived = 0;
+    const rpc = rpcFor(project), read = rpc.readContract;
+    const held = { ...rpc, readContract: async call => {
+      if (call.functionName === "nonceUsed" && ++arrived === payloads.length) resolve();
+      if (call.functionName === "nonceUsed") await promise;
+      return read(call);
+    } };
+    return Promise.allSettled(payloads.map(data => send(data, held)));
+  }
   const fill = (account, from, to, state = "Submitted", epoch = 1) => db.query(
     `INSERT INTO reports(id,vault,author,triager,ciphertext,award_id,consent_nonce,deadline,signature,state,review_epoch)
      SELECT gen_random_uuid(),$1,$2,$3,'fixture',$2||n,n::text,1,'fixture',$6,$7 FROM generate_series($4::int,$5::int) n`,
@@ -64,4 +80,16 @@ test("undecided reports are limited per researcher and per program", async t => 
   // The current triager can't decide on reports from before a triager change.
   await fill(other, 601, 700, "Submitted", 2);
   assert.equal((await send()).status, 201);
+
+  // Reports sent at the same moment can't share the last place.
+  await clear();
+  await db.query("DELETE FROM request_windows");
+  await fill(author, 1, 9);
+  const results = await together(payload, await prepare("1001"), await prepare("1002"));
+  assert.deepEqual(results.map(r => r.value?.status ?? r.reason.status).sort(), [201, 429, 429]);
+  // Two copies of one report are still a retry, even in the last place.
+  await clear();
+  await db.query("DELETE FROM request_windows");
+  await fill(author, 1, 9);
+  assert.deepEqual((await together(payload, payload)).map(r => r.value?.status).sort(), [200, 201]);
 });
