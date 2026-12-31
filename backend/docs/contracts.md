@@ -68,9 +68,10 @@ npm run testnet:v3:browser -- open
 npm run testnet:v3:browser -- award
 npm run testnet:v3:browser -- rotate
 npm run testnet:v3:browser -- prove
+npm run testnet:v3:browser -- unwrap
 ```
 
-**These four stages also broadcast transactions to chain 97**, with a total limit of 0.02 tBNB. The script only signs calls with the contracts, recipients and token amounts of this test. It saves hashes and signed transactions to `run-v3-browser.json` before broadcasting. On a rerun, the script checks the receipts already recorded, rebroadcasts the same bytes if a transaction hasn't reached the chain, then continues with the next step.
+**These five stages also broadcast transactions to chain 97**, with a total limit of 0.02 tBNB. The script only signs calls with the contracts, recipients and token amounts of this test. It saves hashes and signed transactions to `run-v3-browser.json` before broadcasting. On a rerun, the script checks the receipts already recorded, rebroadcasts the same bytes if a transaction hasn't reached the chain, then continues with the next step.
 
 ## How funds move on BSC Testnet
 

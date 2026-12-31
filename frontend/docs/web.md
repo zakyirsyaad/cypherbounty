@@ -80,7 +80,7 @@ Each reward has its own proof, so several rewards and one customer operation can
 
 ## Convert cUSDCMock to USDCMock
 
-In **Rewards**, choose **Convert to USDCMock**, enter an amount, then choose **Review conversion** → **Convert publicly** → **Finish conversion**. **This amount is public.** If you convert exactly one reward, people can find out what that reward was worth. If the bug isn't fixed yet, wait. An unfinished request is stored in this browser and appears again after a page reload. Don't clear the browser data before the conversion is finished. If the balance is too low, no tokens move.
+In **Rewards**, choose **Convert to USDCMock**, enter an amount, then choose **Review conversion** → **Convert publicly** → **Finish conversion**. Anyone can finish a conversion, but the tokens always go to your wallet. If someone else is first, the app tells you so. **This amount is public.** If you convert exactly one reward, people can find out what that reward was worth. If the bug isn't fixed yet, wait. An unfinished request is stored in this browser and appears again after a page reload. Don't clear the browser data before the conversion is finished. If the balance is too low, no tokens move.
 
 ## Report and pay in V1 and V2
 

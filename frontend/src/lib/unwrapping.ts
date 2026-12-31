@@ -62,6 +62,26 @@ export function recordUnwraps(account: Address, logs: TransactionReceipt["logs"]
   return finished.length ? "finished" : "requested";
 }
 
+const recentBlocks = 1000n;
+
+/**
+ * Anyone can finish a conversion, and the token always pays its receiver. If someone else is first, this wallet's
+ * transaction reverts although the tokens arrived. Only the payment event for the same request proves that.
+ */
+export async function finishedByOther(account: Address, data: Hex, block: bigint,
+  rpc: Pick<typeof chain, "getContractEvents"> = chain) {
+  let call;
+  try { call = decodeFunctionData({ abi, data }); } catch { return false; }
+  if (call.functionName !== "finalizeUnwrap") return false;
+  const [id] = call.args;
+  const paid = await rpc.getContractEvents({ address: token, abi, eventName: "UnwrapFinalized",
+    args: { receiver: account, unwrapRequestId: id },
+    fromBlock: block > recentBlocks ? block - recentBlocks : 0n, toBlock: block });
+  if (!paid.length) return false;
+  forgetUnwrap(account, id.toLowerCase() as Hex);
+  return true;
+}
+
 /** Returns the requests the token still has to pay. A node that is behind can miss one, so this never deletes an ID. */
 export async function openUnwraps(account: Address, rpc: Pick<typeof chain, "multicall"> = chain) {
   const ids = savedUnwraps(account);

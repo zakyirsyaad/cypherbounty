@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleCheck, Eye, EyeOff, LockKeyhole, ExternalLink } from "lucide-react";
 import { isAddressEqual, keccak256, parseEventLogs, zeroHash, type Address, type Hex, type Transaction } from "viem";
 import { chain } from "@shared/network";
-import { recordUnwraps } from "@/lib/unwrapping";
+import { finishedByOther, recordUnwraps } from "@/lib/unwrapping";
 import { underlying } from "@/lib/wrapping";
 import { automatic, display, escrowAt, escrowV3At, explorer, fundsBusy, operations, programApi, programBusy, rotates, short, statuses,
   token, tokenAbi, type Award, type Program, type Project } from "@shared/program";
@@ -147,6 +147,13 @@ function WalletTransactions({ session, children }: { session: Session; children:
     try { if (savedReceipt(storageKey)?.tx === tx) localStorage.removeItem(storageKey); } catch {}
     if (outcome === "cancelled") throw new Notice("Wallet cancellation confirmed. The original action did not run.");
     if (outcome === "replaced") throw new Notice("A different transaction replaced this action. Check what changed on BscScan before continuing.");
+    if (outcome === "reverted" && receipt.to && isAddressEqual(receipt.to, token)) {
+      const sent = replacement ?? await readTransaction(confirmed);
+      if (sent && await finishedByOther(session.account, sent.input, receipt.blockNumber).catch(() => false)) {
+        setMessage("Someone else finished this conversion first. The USDCMock is in your wallet."); setError(false);
+        return true;
+      }
+    }
     if (outcome === "reverted") throw new Notice("Transaction reverted. Review it on BscScan before trying again.");
     const unwrap = recordUnwraps(session.account, receipt.logs);
     const result = finish !== undefined ? settlement(receipt, finish, project) :

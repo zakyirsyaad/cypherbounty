@@ -1,17 +1,20 @@
 // Runs one V3 program through the app on port 3097, with real transactions on chain 97.
-// Phases: open, award, rotate, prove. A rerun first checks every recorded transaction, then skips those steps.
+// Phases: open, award, rotate, prove, unwrap. A rerun first checks every recorded transaction, then skips those steps.
 import { mkdirSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "@playwright/test";
-import { getAddress } from "viem";
+import { erc20Abi, getAddress } from "viem";
+import { parseAmount } from "../packages/chain/src/input.ts";
 import { button, connect, injectWallet, link, origin } from "../../frontend/tests/browser.mjs";
 import { deploymentData } from "../shared/deployment.ts";
 import { confirmed, createWallets, loadBrowserRun, profile } from "./browser-wallet.mjs";
-import { rpc } from "./bsc-demo.ts";
+import { rpc, usdc } from "./bsc-demo.ts";
 import { ensure } from "./testnet-steps.ts";
 import { demoPolicy, rewards } from "./v3-demo.mjs";
 
 const funding = "10";
+// Differs from every reward, so the public amount gives none of them away.
+const unwrapped = "0.4";
 const proofAttempts = 10, proofDelay = 8_000;
 const severities = ["Low", "Medium", "High", "Critical"];
 const privateFields = /"(severity|amounts?|rewards?|table|deposit)":/;
@@ -72,7 +75,7 @@ async function open(role, path, login) {
 }
 
 /** Click, then require that the app sent exactly this call and reported its receipt. */
-async function perform(page, role, name, call, action, { check, attempts = 1 } = {}) {
+async function perform(page, role, name, call, action, { check, attempts = 1, message = / confirmed\./, mayRevert = false } = {}) {
   const alert = page.locator(".notice.tx[role=alert]"), unfinished = button(page, "Check receipt");
   // An interrupted run leaves the app waiting for a receipt, which blocks its other buttons.
   if (await unfinished.isVisible()) {
@@ -89,10 +92,11 @@ async function perform(page, role, name, call, action, { check, attempts = 1 } =
     await delay(proofDelay);
   }
   const hash = state.transactions[name];
-  await confirmed(hash);
+  if (mayRevert) await rpc.waitForTransactionReceipt({ hash, confirmations: 3, timeout: 90_000 });
+  else await confirmed(hash);
   if (name === "deploy") return;
   await page.locator(".notice.tx[role=status]").filter({ has: page.locator(`a[href$="${hash}"]`) })
-    .getByText(/ confirmed\./).waitFor({ timeout: 90_000 });
+    .getByText(message).waitFor({ timeout: 90_000 });
 }
 const finalize = (page, role, name, label) => done(name) ? undefined :
   perform(page, role, name, "finalize", () => button(page, label).first().click(), { attempts: proofAttempts });
@@ -110,6 +114,21 @@ async function reveal(page, label, amount) {
     }
   }
 }
+
+/** The wallet balance includes rewards from other runs, so read it instead of expecting an amount. */
+async function walletBalance(page) {
+  const balance = page.locator(".balance").filter({ hasText: "Wallet balance" }).first();
+  const amount = balance.getByText(/^[\d.]+ cUSDCMock$/);
+  for (let attempt = 1; ; attempt++) {
+    await button(balance, "Reveal wallet balance").click();
+    if (await amount.waitFor({ timeout: 40_000 }).then(() => true, () => false)) break;
+    ensure(attempt < 4, "Could not reveal the wallet balance");
+    await delay(proofDelay);
+  }
+  return parseAmount((await amount.innerText()).split(" ")[0]);
+}
+const publicBalance = () => rpc.readContract({ address: usdc, abi: erc20Abi, functionName: "balanceOf",
+  args: [accounts.recipient.address] });
 
 async function reportKey(page, role) {
   const field = page.locator("[name=passphrase]");
@@ -294,11 +313,42 @@ const phases = {
     await owner.getByText(/available balance covers one Critical reward/).waitFor();
     await reveal(owner, "Available balance", "7");
   },
+  async unwrap() {
+    if (state.unwrapped) return console.log("Already unwrapped", state.unwrapped);
+    await wallets.fundGas("unwrapGas", "recipient");
+    await confirmed(state.transactions.unwrapGas);
+    const writer = await open("recipient", programPath() + "/rewards", "Researcher");
+    if (!state.beforeUnwrap) {
+      state.beforeUnwrap = { encrypted: String(await walletBalance(writer)), public: String(await publicBalance()) };
+      save();
+    }
+    if (!done("unwrap")) await perform(writer, "recipient", "unwrap", "unwrap", async () => {
+      const show = button(writer, "Convert to USDCMock");
+      if (await show.isVisible()) await show.click();
+      await writer.locator("[name=convert]").fill(unwrapped);
+      await button(writer, "Review conversion").click();
+      await button(writer, "Convert publicly").click();
+    }, { message: /^Conversion requested\./ });
+    // If someone else finishes it first, this transaction reverts and the app has to say that the tokens arrived.
+    await perform(writer, "recipient", "finalizeUnwrap", "finalizeUnwrap",
+      () => button(writer, "Finish conversion").click({ timeout: 120_000 }),
+      { attempts: proofAttempts, message: /The USDCMock is in your wallet\.$/, mayRevert: true });
+    console.log("The app says:", await writer.locator(".notice.tx[role=status]").innerText());
+    if (process.env.CB_SHOTS) await writer.screenshot({ path: process.env.CB_SHOTS + "/unwrap-finished.png" });
+    await writer.reload();
+    const before = state.beforeUnwrap, amount = parseAmount(unwrapped);
+    ensure(await publicBalance() === BigInt(before.public) + amount, "The wallet did not receive the USDCMock");
+    ensure(await walletBalance(writer) === BigInt(before.encrypted) - amount, "The encrypted balance did not fall by the same amount");
+    ensure(!await writer.getByText("Conversion waiting").isVisible(), "The finished conversion is still listed");
+    state.unwrapped = unwrapped;
+    save();
+    console.log("Unwrapped", unwrapped, "cUSDCMock. Both balances match.");
+  },
 };
 
 const phase = process.argv[2];
 try {
-  ensure(process.argv.length === 3 && Object.hasOwn(phases, phase), "Use open, award, rotate or prove");
+  ensure(process.argv.length === 3 && Object.hasOwn(phases, phase), "Use open, award, rotate, prove or unwrap");
   ensure(await rpc.getChainId() === 97, "Expected BSC Testnet");
   await wallets.recover();
   await phases[phase]();
