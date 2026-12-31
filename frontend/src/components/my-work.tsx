@@ -10,6 +10,7 @@ import { Empty, Retry } from "./common";
 import { AuthGate, useIdentity, WalletOptions } from "./wallet";
 import { LoginChoices } from "./login-choices";
 import styles from "./role-layout.module.css";
+import { RoleSpecimen } from "./specimens";
 import loginStyles from "./login.module.css";
 
 export function WorkLinks({ close }: { close?: () => void }) {
@@ -97,6 +98,11 @@ export function RoleChooser() {
       <LoginChoices select={account ? async role => {
         if (await changeRole(role)) router.push("/login/" + role);
       } : undefined}/>}
+    {!account && <div className={loginStyles.note}>
+      <p>You need a browser wallet and some tBNB for gas. These two work without a wallet:</p>
+      <div className="row"><Link className="link" href="/programs">All programs</Link>
+        <Link className="link" href="/demo">Guided demo</Link></div>
+    </div>}
     {switching && <p role="status">Switching roles…</p>}
     {roleError && <p role="alert">{roleError}</p>}
   </div>;
@@ -107,6 +113,7 @@ export function LoginPage({ role }: { role: Login }) {
   const {title,description} = logins[role];
   return <div className={loginStyles.page}>
     <header>
+      {!signedIn && <RoleSpecimen role={role} size={76}/>}
       <h1>{signedIn ? title + " programs" : "Log in as " + title}</h1>
       {!signedIn && <p>{description}</p>}
     </header>

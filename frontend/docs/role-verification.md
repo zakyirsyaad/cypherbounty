@@ -1,4 +1,4 @@
-# CipherBounty login and dashboard verification
+# Hushbug login and dashboard verification
 
 This check covers login, role changes and the local dashboards on BSC Testnet. The [user guide](web.md) explains how to open each role. The [implementation plan](superpowers/plans/2026-12-20-role-dashboards.md) records the design decisions.
 
@@ -25,7 +25,7 @@ The local production build, TypeScript, ESLint and `git diff --check` pass. All 
 
 | Path | Interactions and results checked | Evidence you can run again |
 | --- | --- | --- |
-| Choose a role | Open Log in and check that the wallet options don't appear yet. Choose one of the three roles, connect Browser wallet, then match the URL and the dashboard menu. Go back to the role choice from a report link and check that its address stays intact. | [my-work](../tests/my-work.test.mjs) |
+| Choose a role | Open Log in and check that the wallet options don't appear yet. Choose one of the three roles, connect Browser wallet, then match the URL and the dashboard menu. From a report link, check that Log in as Researcher opens the wallets for that role, that Choose another role still works and that the address stays intact. | [my-work](../tests/my-work.test.mjs) |
 | Many programs | Choose Customer or Triager with two assignments. Open Lab, switch to the Sandbox, then return to Lab. Check the role, tab title and program address without an extra signature. | [lab](../tests/lab.test.mjs) |
 | Old links | Choose Customer with a Triager wallet, reload, then check the recovery link. Open an invitation from the same workspace and check that the recipient can only review the assignment. | [my-work](../tests/my-work.test.mjs), [assignment-change](../tests/assignment-change.test.mjs) |
 | Wallet session | Sign one local message, open Customer, Triager and Researcher, then Disconnect. Changing the role doesn't ask for a second signature. | [api](../tests/api.test.mjs) |
@@ -107,5 +107,5 @@ The visual reference follows [Geist on Design Systems Surf](https://designsystem
 - R-20 PASS. The key fingerprint, triager assignment and reward allocation are tied to the selected program.
 - R-21 PASS. The initial theme follows the saved setting. Users can change the theme from the footer.
 - R-29 PASS. The palette uses neutral surfaces, ink and lines with a positive status accent.
-- R-30 PASS. The work structure follows CipherBounty's needs with the app's own components.
+- R-30 PASS. The work structure follows Hushbug's needs with the app's own components.
 - R-31 PASS. Headings show the role, aligned numbers make the queue easier to read, and spacing separates groups of work.

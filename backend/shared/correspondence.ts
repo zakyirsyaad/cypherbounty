@@ -1,7 +1,7 @@
 import { keccak256, toHex, type Address, type Hex } from "viem";
 import { z } from "zod";
 import { parseAmount } from "@chain/src/input";
-import { automatic, type KeyRecord, type Policy, type Project, type Review } from "./program";
+import { automatic, type KeyRecord, type Policy, type Project, type Review, wording } from "./program";
 
 export const disclosureText = z.string().min(20).max(3000).refine(value =>
   value === value.trim() && !/[\p{Cc}\p{Cs}\u202a-\u202e\u2066-\u2069]/u.test(value.replaceAll("\n","")));
@@ -32,14 +32,15 @@ export type Context = {
 };
 export type Publication = { text: string; date: string };
 
+// The prefix is part of every stored digest, so it keeps the old name.
 export function disclosureDigest(text: string, salt: Hex) {
   return keccak256(toHex(JSON.stringify(["CipherBounty/redaction/1", salt, disclosureText.parse(text)])));
 }
 export function publicationStatement(project: Project, id: string, author: Address, revision: number, digest: Hex,
-  ownerLabel: "Customer" | "Sponsor" = "Customer") {
+  { app, owner } = wording) {
   return [
-    "I approve public release of this exact redacted summary on CipherBounty.",
-    "BSC Testnet (97)", "Escrow " + project.address, "Report " + id, ownerLabel + " " + project.owner,
+    "I approve public release of this exact redacted summary on " + app + ".",
+    "BSC Testnet (97)", "Escrow " + project.address, "Report " + id, owner + " " + project.owner,
     "Researcher " + author, "Revision " + revision, "Digest " + digest,
   ].join("\n");
 }

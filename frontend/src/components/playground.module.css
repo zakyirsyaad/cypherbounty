@@ -20,7 +20,6 @@
 .view dl div {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px 15px;min-height:49px;padding:10px 0}
 .view dl div+div {border-top:1px solid var(--edge)}
 .view dd {font-weight:550}
-.view dd span {display:flex;align-items:center;gap:6px;font-weight:440;color:var(--quiet)}
 .allowed {color:var(--positive);font-weight:550}
 .declined {color:var(--danger)}
 .audit {margin:54px 0 34px;scroll-margin-top:20px}

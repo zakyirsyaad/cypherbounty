@@ -17,7 +17,7 @@ export const tokenAbi = parseAbi([
   "function confidentialBalanceOf(address account) view returns (bytes32)",
 ]);
 export const explorer = "https://testnet.bscscan.com";
-export const title = "CipherBounty Sandbox";
+export const title = "Hushbug Sandbox";
 export const short = (id: string) => id.slice(0,6) + "…" + id.slice(-4);
 export const display = (value: bigint) => formatUnits(value, 6);
 export const days = (seconds: number) => seconds === 300 ? "5 minutes (demo)" :
@@ -108,20 +108,28 @@ export type Report = {
   ciphertext?: string; consent?: Consent; consentDeadline?: number; awardId: Hex; paymentHash?: Hex;
   needsHandoff?: boolean; revision?: number;
 };
-export const keyStatement = (account: Address, fingerprint: string, vault = escrow.address) => [
-  "Register my CipherBounty report encryption key.", "BSC Testnet (97)",
+/** Names used in signed statements. The app was called CipherBounty, and the customer was once the sponsor. */
+export type Wording = { app: "Hushbug" | "CipherBounty"; owner: "Customer" | "Sponsor" };
+export const wording: Wording = { app: "Hushbug", owner: "Customer" };
+const earlierWordings: Wording[] = [{ app: "CipherBounty", owner: "Customer" }, { app: "CipherBounty", owner: "Sponsor" }];
+
+/** For signatures in the database. New signatures must use the current wording. */
+export async function verifyStoredStatement(address: Address, signature: Hex, statement: (words: Wording) => string) {
+  for (const words of [wording, ...earlierWordings]) {
+    if (await verifyMessage({ address, signature, message: statement(words) })) return true;
+  }
+  return false;
+}
+export const keyStatement = (account: Address, fingerprint: string, vault = escrow.address, { app } = wording) => [
+  "Register my " + app + " report encryption key.", "BSC Testnet (97)",
   "Escrow " + vault, "Account " + account, "Fingerprint " + fingerprint,
 ].join("\n");
-export const approvalStatement = (project: Project, fingerprint: string, ownerLabel: "Customer" | "Sponsor" = "Customer") => [
-  "Approve this triager key for CipherBounty reports.", "BSC Testnet (97)",
-  "Escrow " + project.address, ownerLabel + " " + project.owner,
+export const approvalStatement = (project: Project, fingerprint: string, { app, owner } = wording) => [
+  "Approve this triager key for " + app + " reports.", "BSC Testnet (97)",
+  "Escrow " + project.address, owner + " " + project.owner,
   "Triager " + project.triager, "Fingerprint " + fingerprint,
   ...(rotates(project) ? ["Triager epoch " + project.triagerEpoch] : []),
 ].join("\n");
 
-// Stored approvals predate the Customer label. New approvals always use the current statement.
-export async function verifyStoredKeyApproval(project: Project, fingerprint: string, signature: Hex) {
-  const signed = { address: project.owner, signature };
-  return await verifyMessage({ ...signed, message: approvalStatement(project, fingerprint) }) ||
-    await verifyMessage({ ...signed, message: approvalStatement(project, fingerprint, "Sponsor") });
-}
+export const verifyStoredKeyApproval = (project: Project, fingerprint: string, signature: Hex) =>
+  verifyStoredStatement(project.owner, signature, words => approvalStatement(project, fingerprint, words));

@@ -49,7 +49,7 @@ test("Researcher cannot create programs, even as the owner, until explicitly swi
     await page.goto(origin+path);
     await button(page,"My work").waitFor();
     assert.equal(await page.locator('a[href="/programs/new"]').count(),0,path);
-    assert.equal(await button(page,"Projects").count(),0,path);
+    assert.equal(await button(page,"Customers").count(),0,path);
     assert.equal(await page.locator("main form").count(),0,path);
     assert.equal(await page.getByRole("navigation",{name:/Customer tools|Triager tools/}).count(),0,path);
     if(path==="/programs/new") {
@@ -87,7 +87,7 @@ test("Triager cannot create, manage funding, submit, view personal reports or cl
       await screenshot(page,"triager-create-guard");
       await button(page,"Open navigation menu").click();
       const nav=page.getByRole("navigation",{name:"Mobile"});
-      assert.equal(await button(nav,"Projects").count(),0);
+      assert.equal(await button(nav,"Customers").count(),0);
       await button(nav,"My work").click();
       await nav.getByRole("link",{name:/Triager.*Sandbox/}).waitFor();
       assert.equal(await link(nav,"My reports").count(),0);
@@ -120,7 +120,7 @@ test("a stale tab or failed role switch cannot unlock a customer draft",async t=
   assert.equal(attempts,1);
   assert.equal(await page.locator("main form").count(),0);
   await button(page,"Open navigation menu").click();
-  assert.equal(await button(page,"Projects").count(),0);
+  assert.equal(await button(page,"Customers").count(),0);
   await button(page,"Close dialog").click();
   await page.locator(".wallet-btn").click();
   const wallet=page.getByRole("dialog",{name:"Your wallet"});
@@ -249,13 +249,12 @@ test("three Log in as links open role-specific login screens and keep the select
   }
 });
 
-test("deep links keep their URL and cannot request wallet access before a role is chosen",async t=>{
+test("deep links keep their URL, open the wallets for the role they need and still allow another role",async t=>{
   const {page}=await open(t,unassigned,[sandbox],320);
   const url=origin+"/reports?view=mine#report-12345678-1234-4333-8222-123456789abc";
   await page.goto(url);
-  await button(page.locator("main"),"Choose role").click({timeout:3000});
-  assert.equal(await button(page,"Browser wallet").count(),0);
-  await chooseRole(page,"Researcher");
+  await button(page.locator("main"),"Log in as Researcher").click({timeout:3000});
+  await page.getByRole("dialog",{name:"Log in as Researcher"}).waitFor();
   await button(page,"Browser wallet").waitFor();
   await layout(page);
   await accessible(page);

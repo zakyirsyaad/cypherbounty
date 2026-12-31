@@ -26,7 +26,7 @@ export function LoginScope({ initial, children }: { initial?: LoginChoice; child
   return <LoginContext.Provider value={{chosen:choice?.role,choose}}>{children}</LoginContext.Provider>;
 }
 
-type Identity = ReturnType<typeof useWallet> & { connect: () => void; login?: Login; signedIn: boolean; signInStep?: SignInStep;
+type Identity = ReturnType<typeof useWallet> & { connect: (role?: Login) => void; login?: Login; signedIn: boolean; signInStep?: SignInStep;
   changeRole: (next: Login) => Promise<boolean>; switching: boolean; roleError?: string; sessionRole?: Login;
   signIn: () => void; sessionError?: string; checking: boolean };
 const WalletContext = createContext<Identity | null>(null);
@@ -72,7 +72,7 @@ export function WalletOptions({ role, back }: { role: Login; back?: () => void }
     } catch { choose(); }
   }
   return <>
-    <p>Connect your wallet on BSC Testnet. Signing in costs no gas.</p>
+    <p>Connect your wallet on BSC Testnet, then sign a message to log in. Signing costs no gas.</p>
     {options.map(c => <ConnectorOption key={c.uid} connector={c} pending={connect.isPending} primary={options.length === 1}
       select={() => chooseConnector(c)}/>)}
     {connect.error && <p role="alert">{errorLabel(connect.error)}</p>}
@@ -168,10 +168,10 @@ export function WalletScope({ children }: { children: ReactNode }) {
     disconnect.mutate();
     setOpen(false);
   }
-  function showWallet() {
+  function showWallet(next?: Login) {
     opener.current = document.activeElement instanceof HTMLButtonElement ? document.activeElement : null;
     setError(undefined);
-    setRole(undefined);
+    setRole(next);
     setOpen(true);
   }
   function dismissWallet() {
@@ -247,7 +247,7 @@ export function RoleBoundary({ children }: { children: ReactNode }) {
   if (login !== target || stale) return <div className="page narrow stack">
     <h1>{logins[target].title} access required</h1>
     <p>{stale ? "Your session changed in another tab." :
-      "You’re using CipherBounty as " + logins[login].title + "."} Switch roles to continue with this wallet.</p>
+      "You’re using Hushbug as " + logins[login].title + "."} Switch roles to continue with this wallet.</p>
     <div className="row">
       <SwitchRole role={target}/>
       {stale ? <Link className="link" href="/login">Choose another role</Link> :
@@ -275,15 +275,15 @@ export function AuthGate({ children, creating = false }: { children: (session: S
   const role = loginForPath(pathname) ?? login;
   if (isReconnecting || checking) return <p role="status">Checking your wallet…</p>;
   if (wrongChain) return <Empty title="Switch to BSC Testnet"
-    action={<button className="btn" onClick={connect}>Switch network</button>}>
+    action={<button className="btn" onClick={() => connect()}>Switch network</button>}>
     This program runs on chain 97. Switch networks before continuing.
   </Empty>;
   if (!account) return <Empty title="Log in to continue"
-    action={<button className="btn" onClick={connect}>Choose role</button>}>
-    {creating ? "Choose Customer to create this program. Deployment costs testnet gas." :
-      role === "customer" ? "Choose Customer to manage funding and rewards for this program." :
-      role === "triager" ? "Choose Triager to review reports assigned to you." :
-      role === "researcher" ? "Choose Researcher to submit reports and manage your rewards." :
+    action={<button className="btn" onClick={() => connect(role)}>{role ? "Log in as " + logins[role].title : "Choose role"}</button>}>
+    {creating ? "The wallet you log in with owns this program. Deployment costs testnet gas." :
+      role === "customer" ? "Use the wallet that owns this program to manage its funding and rewards." :
+      role === "triager" ? "Use the wallet the customer assigned to review reports." :
+      role === "researcher" ? "Use one wallet for your reports and rewards." :
       "Choose your role, then connect the wallet you use for this program."}
   </Empty>;
   if (!signedIn || !wallet || !login) return <Empty title={pathname.startsWith("/login/") ? "Confirm your wallet" :

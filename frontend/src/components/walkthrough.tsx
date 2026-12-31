@@ -1,9 +1,10 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, LockKeyhole, RotateCcw } from "lucide-react";
+import { ArrowLeft, ArrowRight, RotateCcw } from "lucide-react";
 import { trace } from "@chain/demo-v3.json";
 import { awardLabel, statuses } from "@shared/program";
+import { HushBar } from "./brand";
 import styles from "@/app/demo/demo.module.css";
 
 const token = (amount: number) => amount + " cUSDCMock";
@@ -89,7 +90,7 @@ export function Walkthrough() {
           const tone = !published || waiting ? undefined : value === "Needs funds" ? styles.declined : styles.good;
           return <tr key={name}><th scope="row">{name}</th><td className={tone}>{value}</td>
             <td className={published ? tone : styles.hidden}>{published ? value :
-              <span><LockKeyhole size={14} aria-hidden/>Encrypted</span>}</td></tr>;
+              <HushBar>Encrypted</HushBar>}</td></tr>;
         })}</tbody>
       </table>
       <p className={styles.note}>{step.note}</p>

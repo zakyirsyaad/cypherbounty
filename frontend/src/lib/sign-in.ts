@@ -21,7 +21,7 @@ export function checkChallenge(message: string, account: Address, site: Location
 
 export function signInError(error: unknown, step: SignInStep) {
   if (error instanceof Notice || error instanceof RequestError) return error.message;
-  if (step === "challenge") return "Could not start sign-in. Check that CipherBounty is running and try again.";
+  if (step === "challenge") return "Could not start sign-in. Check that Hushbug is running and try again.";
   if (step === "verification") return "Could not verify the signature. Sign in again to request a new message.";
   if (step === "session") return "Could not confirm your session. Check that this site can save cookies, then sign in again.";
 

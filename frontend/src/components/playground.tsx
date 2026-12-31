@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { LockKeyhole } from "lucide-react";
 import demo from "@chain/demo-v3.json";
 import { awardLabel, severities, statuses } from "@shared/program";
+import { HushBar } from "./brand";
 import styles from "./playground.module.css";
 
 const { cases, permissions } = demo;
@@ -82,7 +82,7 @@ export function Playground() {
       <dl aria-label={roles[role]+" view"} aria-live="polite">
         <div><dt>Public status</dt><dd>{label}</dd></div>
         {view.map(([field,value]) => <div key={field}><dt>{field}</dt><dd>
-          {value || <span><LockKeyhole size={14} aria-hidden/>Private</span>}
+          {value || <HushBar/>}
         </dd></div>)}
       </dl>
       <p>{explain(role,locked,reward)}</p>

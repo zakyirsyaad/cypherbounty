@@ -89,6 +89,19 @@ test("a new customer goes from setup to the first deposit", async t => {
   await button(page, "Prepare test tokens").waitFor();
 });
 
+test("setup marks what is done and clears once reports can come in", async t => {
+  const draft = await customer(t, { program: { phase: "Draft", keyRegistered: false } });
+  const steps = draft.getByRole("list", { name: "Program setup" });
+  await steps.waitFor();
+  assert.deepEqual(await steps.locator("li").evaluateAll(items => items.map(item => item.dataset.state)), ["done", "waiting", "now"]);
+  await draft.getByText("1 of 3 done", { exact: true }).waitFor();
+  await layout(draft);
+  await accessible(draft);
+  const open = await customer(t);
+  await open.getByText("Accepting reports", { exact: true }).waitFor();
+  assert.equal(await open.getByRole("list", { name: "Program setup" }).count(), 0);
+});
+
 test("the customer can share the workspace while waiting for a report key", async t => {
   const page = await customer(t, { program: { keyRegistered: false } });
   await page.getByText(/Ask the triager to register/).waitFor();

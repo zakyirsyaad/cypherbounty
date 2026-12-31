@@ -1,5 +1,7 @@
 import { useId } from "react";
 import { severities, type PerSeverity } from "@shared/program";
+import { HushBar } from "./brand";
+import styles from "./program.module.css";
 
 export function SeverityAmounts({ legend, hint, values, onChange, names, errors, minimums }: {
   legend: string; hint?: string; values: PerSeverity<string>; onChange: (index: number, value: string) => void;
@@ -24,6 +26,15 @@ export function SeverityAmounts({ legend, hint, values, onChange, names, errors,
       })}
     </div>
   </fieldset>;
+}
+
+/** What each severity pays: a public minimum and an amount only the parties can decrypt. */
+export function RewardLedger({ minimums, open }: { minimums: PerSeverity<string>; open?: boolean }) {
+  return <dl className={styles.ledger}>{severities.map((severity, i) => <div key={severity}>
+    <dt>{severity}</dt>
+    <dd>{open ? <HushBar>Encrypted</HushBar> : <span className={styles.unset}>{open === undefined ? "Status unknown" : "Not set yet"}</span>}</dd>
+    <dd>At least {minimums[i]} cUSDCMock</dd>
+  </div>)}</dl>;
 }
 
 /** Rows for a facts list. These amounts are public. */

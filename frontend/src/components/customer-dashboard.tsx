@@ -15,6 +15,7 @@ import { Funding } from "./funding";
 import { ReservationDrafts, RewardList } from "./rewards";
 import { SponsorReviews } from "./reports";
 import { Rotation } from "./escrow-tools";
+import { Steps, type Step } from "./steps";
 
 const tabs = ["Overview", "Funding", "Reviews", "Rewards", "Triager", "Settings"] as const;
 type Tab = typeof tabs[number];
@@ -39,7 +40,7 @@ function Allocations({ openRewards }: { openRewards: (id?: string) => void }) {
       {outstanding.map(([id, state]) => <li key={id}>
         <button type="button" className="item" onClick={() => openRewards(id)}>
           <span className="grow"><strong>Report {id.slice(0,8)}</strong><small>{awardLabel(state, session.project)}</small></span>
-          {v3 || program.pending || state === "Reserving" ? "View reward" : state === "Needs revision" ? "Revise amount" : "Set amount"}
+          <span className="cue">{v3 || program.pending || state === "Reserving" ? "View reward" : state === "Needs revision" ? "Revise amount" : "Set amount"}</span>
         </button>
       </li>)}
     </ul> : <p>{v3 ?
@@ -50,28 +51,56 @@ function Allocations({ openRewards }: { openRewards: (id?: string) => void }) {
   </section>;
 }
 
-function Overview({ select }: { select: (tab: Tab, id?: string) => void }) {
+type Select = (tab: Tab, id?: string) => void;
+
+/** The way from a deployed escrow to the first report. The key and the deposit can happen in either order. */
+function Setup({ select }: { select: Select }) {
+  const { program, session: { project } } = useActions();
+  const v3 = automatic(project), draft = program.phase === "Draft";
+  const registered = !!program.keyRegistered, approved = !!program.keyApproved;
+  const steps: Step[] = [
+    { title: "Program deployed", state: "done" },
+    { title: "The triager creates a report key", state: registered ? "done" : "waiting",
+      ...(!registered && { text: "Ask the triager to register a report key. The workspace link opens the right page for them.",
+        action: <CopyPublic project={project}/> }) },
+    ...(project.address === sandbox.address ? [] : [{
+      title: "You approve that key", state: approved ? "done" : registered ? "now" : "waiting",
+      ...(registered && !approved && { text: "Check the triager’s fingerprint with them first.",
+        action: <button type="button" className="btn secondary" onClick={() => select("Triager")}>Check key</button> }),
+    } satisfies Step]),
+    { title: v3 ? "You set the rewards and make the first deposit" : "You make the first deposit", state: draft ? "now" : "done",
+      ...(draft && { text: v3 ? "Set one reward per severity. They stay encrypted and can’t change after opening." :
+        "Finalize it to open the escrow.",
+        action: program.pending ? <a className="link" href="#pending-operation">View pending {program.pending.operation.toLowerCase()}</a> :
+          <button type="button" className="btn" onClick={() => select("Funding")}>{v3 ? "Set rewards and fund" : "Fund program"}</button> }) },
+  ];
+  const done = steps.filter(step => step.state === "done").length;
+  return <section className="stack">
+    <div className="stack-tight">
+      <div className="between"><h2>Program setup</h2><span className="status">{done} of {steps.length} done</span></div>
+      <p>Researchers can submit reports once every step is done.</p>
+    </div>
+    <Steps label="Program setup" steps={steps}/>
+  </section>;
+}
+
+function Overview({ select }: { select: Select }) {
   const { program, session: { project } } = useActions();
   const status = intake(program, project);
-  const draft = program.phase === "Draft";
+  const setup = !!status && (program.phase === "Draft" || program.phase === "Open");
   const closed = program.phase === "Intake closed";
   const reserving = reviewOpen(program);
   const v3 = automatic(project);
   return <>
-    <section className="stack-tight">
+    {setup ? <Setup select={select}/> : <section className="stack-tight">
       <div className="between">
-        <h2>{draft ? "Program setup" : "Program overview"}</h2>
+        <h2>Program overview</h2>
         <span className={status ? "status" : "status positive"}>{status?.label ?? "Accepting reports"}</span>
       </div>
       <p>Maximum reward {program.cap} cUSDCMock · Settlement window {days(program.settlement)}</p>
       {program.pending ? <div className="row">
         <a className="link" href="#pending-operation">View pending {program.pending.operation.toLowerCase()}</a>
-      </div> : draft ? <>
-        <p>{v3 ? "Set one reward per severity and make the first deposit to open the program." :
-          "Finalize your first deposit to open the escrow."} The triager also needs a report key before submissions can begin.</p>
-        <div className="row"><button type="button" className="btn" onClick={() => select("Funding")}>{v3 ?
-          "Set rewards and fund" : "Fund program"}</button></div>
-      </> : closed && reserving ? <Countdown key={program.timestamp} v3={v3} seconds={program.refundAfter - program.timestamp}/> :
+      </div> : closed && reserving ? <Countdown key={program.timestamp} v3={v3} seconds={program.refundAfter - program.timestamp}/> :
         closed ? <div className="between">
           <p>{v3 ? "The review window has ended. Fund any reward that is still waiting before you take the refund." :
             "The reservation window has ended. You can return unreserved funds to your wallet."}</p>
@@ -82,10 +111,8 @@ function Overview({ select }: { select: (tab: Tab, id?: string) => void }) {
         </div> : program.phase === "Settled" ? <div className="between">
           <p>Researchers can still claim reserved rewards.</p>
           <button type="button" className="link" onClick={() => select("Rewards")}>Review payments</button>
-        </div> : status && <p>{program.keyRegistered ?
-          "Check the triager’s fingerprint and approve the report key to start accepting submissions." :
-          "Ask the triager to register a report key before researchers can submit."}</p>}
-    </section>
+        </div> : null}
+    </section>}
     {(reserving || (v3 && closed)) && <Allocations openRewards={id => select("Rewards", id)}/>}
     <section className="between divided">
       <div className="stack-tight">

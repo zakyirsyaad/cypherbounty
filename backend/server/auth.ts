@@ -30,7 +30,7 @@ export async function authenticate(req: NextRequest, origin: string, route: stri
     const expirationTime = new Date(Date.now() + 300_000);
     const message = createSiweMessage({
       address, chainId: 97, scheme, domain, version: "1", uri: origin, nonce, expirationTime,
-      statement: "Sign in to CipherBounty to manage your private test reports. No transaction or token approval.",
+      statement: "Sign in to Hushbug to manage your private test reports. No transaction or token approval.",
     });
     await db.query("DELETE FROM challenges WHERE expires_at <= now()");
     await db.query("DELETE FROM sessions WHERE expires_at <= now()");

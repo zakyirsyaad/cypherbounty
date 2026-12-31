@@ -1,4 +1,4 @@
-# CipherBounty security
+# Hushbug security
 
 This app is a simulation on BSC Testnet (chain 97) with synthetic data and cUSDCMock. The contracts have not had an independent audit. Don't use valuable assets, a main wallet key or unpublished security findings.
 

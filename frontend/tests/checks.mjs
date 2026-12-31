@@ -25,7 +25,7 @@ export async function layout(page) {
     });
     const overflow = visible.filter(el => {
       const rect = el.getBoundingClientRect();
-      return (rect.left < -1 || rect.right > window.innerWidth + 1) && !el.matches(".landscape,.landscape img");
+      return (rect.left < -1 || rect.right > window.innerWidth + 1);
     });
     const small = visible.filter(el => {
       if (innerWidth > 800 || !el.matches("button,a,input,textarea,select")) return false;
@@ -44,7 +44,7 @@ export async function layout(page) {
   assert.ok(state.nonempty, "The main content is missing");
   assert.ok(!state.overlay, "Next.js error overlay is open");
   assert.equal(state.lang, "en");
-  assert.match(state.title, /CipherBounty/);
+  assert.match(state.title, /Hushbug/);
   assert.equal(state.broken, false);
   assert.equal(state.width, state.scrollWidth, "document overflow at " + state.width);
   assert.deepEqual(state.overflow, [], "out-of-bounds elements at " + state.width + " " + state.overflow);

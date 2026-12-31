@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test, before, after } from "node:test";
 import { readFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
-import { launch, origin, button, link, connect, injectWallet, signIn, chooseRole } from "./browser.mjs";
+import { launch, origin, button, link, connect, injectWallet, signIn } from "./browser.mjs";
 import { ready, layout, accessible, screenshot } from "./checks.mjs";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { hexToString, isAddressEqual } from "viem";
@@ -14,13 +14,13 @@ const sandbox = origin + "/programs/" + deployed.vault;
 const programRoutes = [
   ["Researchers", "My reports", sandbox + "/reports"],
   ["Researchers", "Rewards", sandbox + "/rewards"],
-  ["Projects", "Workspace", sandbox + "/workspace"],
+  ["Customers", "Workspace", sandbox + "/workspace"],
   [null, "Programs", origin + "/programs"],
 ];
 async function checkDestination(page,label,url) {
   await page.waitForURL(url);
   await page.getByRole("heading",{name:label,exact:true}).waitFor();
-  const title = label + (url.startsWith(sandbox) ? " · CipherBounty Sandbox" : "") + " | CipherBounty";
+  const title = label + (url.startsWith(sandbox) ? " · Hushbug Sandbox" : "") + " | Hushbug";
   await page.waitForFunction(expected=>document.title===expected,title);
 }
 let browser;
@@ -54,11 +54,12 @@ async function openReadySandbox(page) {
   // The seed has no triager key. Prime the program query through the catalog so
   // the server-rendered snapshot cannot mask the ready-state fixture.
   await page.route(origin+"/api/program", route=>route.fulfill({json:{phase:"Open", keyRegistered:true}}));
-  await page.goto(origin+"/programs");
-  const row = page.locator(".program-item").filter({hasText:"CipherBounty Sandbox"});
+  // The Sandbox is last in the catalog, so a full registry puts it on a later page.
+  await page.goto(origin+"/programs?q=Hushbug");
+  const row = page.locator(".program-item").filter({hasText:"Hushbug Sandbox"});
   await row.getByText("Open",{exact:true}).waitFor();
   await row.click();
-  await page.waitForURL(sandbox);
+  await page.waitForURL(sandbox+"?q=Hushbug");
   await ready(page);
 }
 
@@ -67,9 +68,7 @@ test("program page has readable desktop and mobile layouts in both themes", asyn
   console.log("Chrome", browser.version());
   await openReadySandbox(page);
   await link(page,"Submit report").waitFor();
-  assert.equal(await page.title(), "CipherBounty Sandbox | CipherBounty");
-  assert.equal(await page.locator(".landscape img").getAttribute("fetchpriority"), "high");
-  assert.equal(await page.locator(".landscape img").getAttribute("loading"), "eager");
+  assert.equal(await page.title(), "Hushbug Sandbox | Hushbug");
   assert.equal(await page.evaluate(() => crossOriginIsolated), true);
   assert.equal(await page.locator(".wallet-btn").evaluate(b => getComputedStyle(b).transitionDuration), "0s");
   const sizes = [[1487,1058],[1280,800],[1101,850],[1024,768],[961,730],[900,760],[801,890],
@@ -123,10 +122,9 @@ test("scope, rules, confirmed sandbox events, explorer destinations, catalog and
   await screenshot(page,"activity");
   await external(page, paid, bsc + "/tx/" + web.transactions.finalizeClaim);
   await link(page,"All programs").click();
-  await page.locator(".program-item").filter({hasText:"CipherBounty Sandbox"}).click();
+  await page.locator(".program-item").filter({hasText:"Hushbug Sandbox"}).click();
   await link(page,"Submit report").click();
-  await button(page.locator("main"),"Choose role").click();
-  await chooseRole(page,"Researcher");
+  await button(page.locator("main"),"Log in as Researcher").click();
   await page.getByRole("dialog").getByText(/No browser wallet detected/).waitFor();
   await page.context().grantPermissions(["clipboard-write","clipboard-read"],{origin});
   await button(page,"Copy page link").click();
@@ -142,13 +140,13 @@ test("scope, rules, confirmed sandbox events, explorer destinations, catalog and
   const header = page.getByRole("banner");
   for (const [group,label,url] of programRoutes) {
     if (group) await button(header,group).click();
-    await link(header,group ? label : "Explore bounties").click();
+    await link(header,group ? label : "Browse programs").click();
     await checkDestination(page,label,url);
     assert.equal(await header.locator('nav button[aria-expanded="true"]').count(),0);
     await layout(page);
     await accessible(page);
   }
-  await link(page,"CipherBounty").click();
+  await link(page,"Hushbug").click();
   await page.waitForURL(origin+"/");
   await page.locator("main #privacy").waitFor();
 });
@@ -214,8 +212,7 @@ test("mobile wallet handoff without clipboard access omits report references and
   await ready(page);
   await page.evaluate(()=>Object.defineProperty(navigator,"clipboard",{value:undefined}));
   const target = page.url();
-  await button(page.locator("main"),"Choose role").tap();
-  await chooseRole(page,"Researcher");
+  await button(page.locator("main"),"Log in as Researcher").tap();
   const copy = button(page,"Copy page link");
   await copy.waitFor();
   assert.equal(page.url(),target);
@@ -260,7 +257,7 @@ test("mobile menu, dialog keyboard operation and visible focus", async t => {
   for (const [group,label,url] of programRoutes) {
     await menu.tap();
     if (group) await button(dialog,group).tap();
-    await link(dialog,group ? label : "Explore bounties").tap();
+    await link(dialog,group ? label : "Browse programs").tap();
     await dialog.waitFor({state:"hidden"});
     await checkDestination(page,label,url);
     await layout(page);
@@ -286,7 +283,7 @@ test("interrupted key registration waits for intake and supports a guarded reset
     assert.ok(isAddressEqual(from,author.address));
     const message = hexToString(hex);
     if (message === challenge) return author.signMessage({message});
-    assert.ok(message.startsWith("Register my CipherBounty report encryption key."));
+    assert.ok(message.startsWith("Register my Hushbug report encryption key."));
     requests.push(message);
     if (requests.length <= 2) throw Error("User rejected signature");
     return author.signMessage({message});
@@ -307,14 +304,10 @@ test("interrupted key registration waits for intake and supports a guarded reset
   });
   await page.goto(origin + "/submit");
   await page.getByText("Waiting for triager",{exact:true}).waitFor();
-  assert.equal(await button(page.locator("main"),"Choose role").count(),0);
+  assert.equal(await button(page.locator("main"),"Log in as Researcher").count(),0);
   keyRegistered = true;
   await button(page,"Check again").click();
-  await button(page.locator("main"),"Choose role").click();
-  const choices = page.getByRole("dialog",{name:"Log in as"});
-  await choices.waitFor();
-  assert.equal(await button(choices,"Browser wallet").count(),0);
-  await chooseRole(page,"Researcher");
+  await button(page.locator("main"),"Log in as Researcher").click();
   await button(page,"Browser wallet").click();
   await page.getByText("Waiting for the triager’s key",{exact:true}).waitFor();
   assert.equal(await page.locator("[name=passphrase]").count(),0);
@@ -457,7 +450,7 @@ test("wrong network, SIWE, account switch and disconnect clear private state wit
   await signIn(page);
   await page.getByText("No reports yet").waitFor();
   const nav = page.getByRole("navigation",{name:"Main"});
-  assert.equal(await button(nav,"Projects").count(),0);
+  assert.equal(await button(nav,"Customers").count(),0);
   await page.goto(origin+"/workspace");
   await link(page.locator("main"),"Choose another role").waitFor();
   assert.equal(await link(page,"Create program").count(),0);

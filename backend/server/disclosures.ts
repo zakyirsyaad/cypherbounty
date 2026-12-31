@@ -1,7 +1,7 @@
 import { verifyMessage, type Address, type Hex } from "viem";
 import { z } from "zod";
 import { disclosureDigest, disclosureText, publicationStatement, word } from "@shared/correspondence";
-import type { Project } from "@shared/program";
+import { verifyStoredStatement, type Project } from "@shared/program";
 import { db, transaction } from "./db";
 import { sealedFor } from "./keys";
 import { authorizedCase } from "./lifecycle";
@@ -55,10 +55,9 @@ export async function editDisclosure(wallet: Address, project: Project, id: stri
     if (!saved.rowCount) throw stale();
   } else {
     if (disclosureDigest(body.text,body.salt) !== digest) throw new Problem(400, "The redacted summary has changed.");
-    // Either party may have approved this exact revision before the owner label changed.
-    const oldMessage = publicationStatement(project, id, row.author, revision, digest, "Sponsor");
-    const approved = async (address: Address, signature: Hex) =>
-      await verifyMessage({ address, message, signature }) || await verifyMessage({ address, message: oldMessage, signature });
+    // Either party may have approved this exact revision before the names in the statement changed.
+    const approved = (address: Address, signature: Hex) => verifyStoredStatement(address, signature,
+      words => publicationStatement(project, id, row.author, revision, digest, words));
     await transaction(async client => {
       const result = await client.query<{ author_signature: Hex; sponsor_signature: Hex }>(
         `SELECT author_signature,sponsor_signature FROM disclosures WHERE report_id=$1 AND revision=$2

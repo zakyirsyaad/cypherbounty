@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { RefreshCw } from "lucide-react";
+import { ArrowRight, RefreshCw } from "lucide-react";
 import { automatic, reviewOpen, sandbox, type Report } from "@shared/program";
 import { errorLabel } from "@/lib/api";
 import { useAwardSummary } from "@/lib/award-summary";
@@ -19,6 +19,12 @@ type Tab = typeof tabs[number];
 const authorizationFilters = ["All", "Ready to authorize", "Waiting for consent"] as const;
 const lockFilters = ["All", "Ready to lock", "Waiting for consent", "Waiting for funds"] as const;
 type AuthorizationFilter = typeof authorizationFilters[number] | typeof lockFilters[number];
+const todo: Record<Exclude<AuthorizationFilter, "All">, string> = {
+  "Ready to authorize": "Confirm the researcher’s wallet for the reward.",
+  "Ready to lock": "Set the severity, or finalize a reward that is being locked.",
+  "Waiting for consent": "The researcher has to renew the reward consent.",
+  "Waiting for funds": "Try the lock again once the customer has added funds.",
+};
 
 export function TriagerDashboard({ legacy }: { legacy: boolean }) {
   const { session, program } = useActions();
@@ -74,9 +80,9 @@ export function TriagerDashboard({ legacy }: { legacy: boolean }) {
     {(project.triagerEpoch ?? 1) > 1 && " Earlier reports appear only after their authors share them with you."}
   </Empty>;
   const queue = [
-    { label: "New reports", count: fresh?.length, open: () => select("Report inbox", "New") },
-    { label: "In review", count: reviewing?.length, open: () => select("Report inbox", "In review") },
-    ...filters.filter(name => name !== "All").map(name => ({ label: name,
+    { label: "New reports", hint: "Read each one and start its review.", count: fresh?.length, open: () => select("Report inbox", "New") },
+    { label: "In review", hint: "Accept, reject or mark as a duplicate.", count: reviewing?.length, open: () => select("Report inbox", "In review") },
+    ...filters.filter(name => name !== "All").map(name => ({ label: name, hint: todo[name],
       count: pending?.filter(report => progress(report) === name).length, open: () => select("Authorizations", "All", name) })),
   ].filter(item => item.count);
 
@@ -107,7 +113,9 @@ export function TriagerDashboard({ legacy }: { legacy: boolean }) {
       {authorizationStatus}
       {queue.length > 0 && <ul className="items" aria-label="Review queue">
         {queue.map(item => <li key={item.label}><button type="button" className="item" onClick={item.open}>
-          <span className="grow">{item.label}</span><strong>{item.count}</strong>
+          <strong className="tally">{item.count}</strong>
+          <span className="grow"><strong>{item.label}</strong><small>{item.hint}</small></span>
+          <ArrowRight size={17} aria-hidden/>
         </button></li>)}
       </ul>}
       {rows && !rows.length && !setup && empty}

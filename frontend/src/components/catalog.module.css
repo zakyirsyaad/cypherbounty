@@ -11,6 +11,10 @@
   min-height:44px;background:var(--paper);border-bottom:1px solid var(--edge);
   color:var(--sub);font-size:14px;font-weight:520;
 }
+.name {display:flex;align-items:center;gap:16px;min-width:0;width:100%}
+.name > svg {transition:opacity .13s}
+.name[data-closed=true] > svg {opacity:.32}
+.row:hover {--bg:var(--paper)}
 .terms {display:contents}
 .reward {font-weight:550;font-variant-numeric:tabular-nums}
 .prefix {color:var(--sub);font-weight:400}

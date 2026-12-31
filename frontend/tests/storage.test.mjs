@@ -113,7 +113,7 @@ test("idempotent upload, role isolation, rate limits and concurrent decisions in
     assert.deepEqual(both.map(r=>r.status).sort(),[200,201]);
     await promisify(execFile)("bash",["backend/scripts/web-db.sh"]);
     const project = await getProgram(newVault.toLowerCase());
-    assert.deepEqual(await listPrograms(),[sandbox,project]);
+    assert.deepEqual(await listPrograms(),[project,sandbox]);
     assert.equal(project.keyApproved,false);
     const second = async (actor,view) => (await reports(actor,view,project)).json();
     assert.deepEqual(await second(wallet,"mine"),[]);

@@ -52,12 +52,12 @@ export function Workspace({ requested }: { requested?: Dashboard }) {
   const role = target ?? assigned;
   const dashboard = role === "customer" || role === "triage";
   return <div className={"page stack " + (dashboard ? "dashboard-page" : "narrow")}>
-    <div className="between">
+    <div className="workspace-head">
       <h1>{dashboard ? roleNames[role] + " dashboard" : "Workspace"}</h1>
+      <ProgramSwitcher page={requested ?? "workspace"}/>
       {login === "customer" && role === "customer" &&
-        <Link className="btn secondary" href="/programs/new">Create program</Link>}
+        <Link className="btn secondary desktop-only" href="/programs/new">Create program</Link>}
     </div>
-    <ProgramSwitcher page={requested ?? "workspace"}/>
     <AuthGate>{session => <AssignedTools session={session} requested={target} legacy={!requested}/>}</AuthGate>
   </div>;
 }

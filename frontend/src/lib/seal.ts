@@ -1,11 +1,11 @@
 import { createMessage, decrypt, decryptKey, encrypt, generateKey, readKey, readMessage,
   readPrivateKey, type PrivateKey } from "openpgp";
-import { verifyMessage, type Address, type Hex } from "viem";
+import type { Address, Hex } from "viem";
 import { z } from "zod";
 import { Notice } from "./api";
 import { evidence } from "./evidence";
 import { contents, type Contents, type Message } from "@shared/correspondence";
-import { verifyStoredKeyApproval, keyStatement, rotates, sandbox, type KeyRecord, type Report } from "@shared/program";
+import { verifyStoredKeyApproval, verifyStoredStatement, keyStatement, rotates, sandbox, type KeyRecord, type Report } from "@shared/program";
 
 const fields = z.strictObject({
   title: z.string().trim().min(3).max(140),
@@ -58,7 +58,7 @@ export async function openDraft(storage: string, expires: number, ciphertext: st
 }
 
 export function makeKey(passphrase: string) {
-  return generateKey({ type: "curve25519", userIDs: [{ name: "CipherBounty" }],
+  return generateKey({ type: "curve25519", userIDs: [{ name: "Hushbug" }],
     passphrase, format: "armored" });
 }
 
@@ -75,8 +75,7 @@ export async function unlock(armor: string, passphrase: string, fingerprint?: st
 export async function verifiedPublicKey(item: KeyRecord, expected: Address, vault: Address) {
   const key = await readKey({ armoredKey: item.armor });
   if (item.wallet !== expected || key.isPrivate() || key.getFingerprint() !== item.fingerprint ||
-    !await verifyMessage({ address: expected, signature: item.signature,
-      message: keyStatement(expected, item.fingerprint, vault) })) throw new Notice("Report key verification failed.");
+    !await verifyStoredStatement(expected, item.signature, words => keyStatement(expected, item.fingerprint, vault, words))) throw new Notice("Report key verification failed.");
   return key;
 }
 

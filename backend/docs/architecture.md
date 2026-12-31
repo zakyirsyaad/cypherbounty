@@ -1,4 +1,4 @@
-# CipherBounty architecture
+# Hushbug architecture
 
 Each program has one escrow. The escrow address separates view sessions, report keys, policies, decryption permissions, reward consents and history. A SIWE session authenticates the wallet on the app's origin. Every private route checks the role and the wallet's place in the program and report again.
 

@@ -18,12 +18,15 @@ const amount = (message: string) => z.string().trim().transform((v, ctx) => {
 });
 const minimum = amount("Enter a positive minimum with up to six decimal places.");
 
+// The built-in program had the second name before the app was renamed.
+const reservedTitles = [sandbox.title, "CipherBounty Sandbox"].map(v => v.toLowerCase());
+
 export function policySchema(owner: Address) {
   return z.strictObject({
     version: z.union([z.literal(2), z.literal(3)]).optional(),
     minimums: z.tuple([minimum, minimum, minimum, minimum]).optional(),
     title: text(3, 72, "Program name").refine(v => !v.includes("\n") &&
-      v.toLowerCase() !== sandbox.title.toLowerCase(), "Choose a different program name."),
+      !reservedTitles.includes(v.toLowerCase()), "Choose a different program name."),
     description: text(10, 480, "Description"),
     scope: z.array(text(2, 120, "Scope item").refine(v => !v.includes("\n"), "Use one scope item per line."))
       .min(1, "Add at least one scope item.").max(12, "Use at most 12 scope items.")
@@ -55,6 +58,7 @@ export function policySchema(owner: Address) {
 // Fixed order and explicit units keep the commitment stable through JSONB and browser round trips.
 export function policyHash(owner: Address, p: Policy) {
   return keccak256(toHex(JSON.stringify([
+    // The contracts store this hash, so the prefix keeps the old name.
     "CipherBounty/" + (p.version ?? 1), 97, token, owner, p.triager, p.title, p.description,
     p.scope, p.rules, parseAmount(p.cap).toString(), p.settlement,
     ...(automatic(p) ? [p.minimums!.map(v => parseAmount(v).toString())] : []),

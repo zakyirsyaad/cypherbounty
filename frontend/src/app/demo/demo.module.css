@@ -26,7 +26,6 @@
 .stage td {font-variant-numeric:tabular-nums;letter-spacing:-.02em;font-weight:600}
 .stage th:last-child,.stage td:last-child {width:27%;padding-right:0}
 .stage .hidden {color:var(--quiet);font-weight:440}
-.hidden span {display:inline-flex;align-items:center;gap:6px}
 .stage .note {font-size:15px;min-height:3.1em;margin-bottom:26px}
 .controls,.more,.heading {display:flex;align-items:center;gap:14px 22px;flex-wrap:wrap}
 .controls {margin-top:auto}
@@ -99,6 +98,8 @@
   .more {gap:12px}
 }
 @media(max-width:365px) {
+  .stage :global(.hush) {width:82px;padding-inline:8px}
+  .stage th:not(:last-child),.stage td:not(:last-child) {padding-right:6px}
   .steps {padding-inline:10px}
   .group li a {font-size:14px}
   .group li span:last-child {font-size:13px}

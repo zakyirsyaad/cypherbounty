@@ -99,7 +99,7 @@ test("public intake explains customer approval and allows a fresh check before w
   assert.equal(await link(page,"Submit report").count(),0);
   await page.setViewportSize({width:390,height:844});
   await layout(page);
-  await link(page.locator(".banner"),"View address on BscScan").focus();
+  await link(page.getByRole("region",{name:lab.policy.title}),"View address on BscScan").focus();
   await page.keyboard.press("Tab");
   assert.ok(await button(page,"Check again").evaluate(button=>button.matches(":focus")));
   await page.keyboard.press("Tab");
@@ -108,7 +108,7 @@ test("public intake explains customer approval and allows a fresh check before w
   keyApproved = true;
   await button(page,"Check again").click();
   await link(page,"Submit report").click();
-  await button(page.locator("main"),"Choose role").waitFor();
+  await button(page.locator("main"),"Log in as Researcher").waitFor();
 });
 
 test("both live escrows have distinct public policy, activity and scoped navigation",async t=>{
@@ -127,7 +127,7 @@ test("both live escrows have distinct public policy, activity and scoped navigat
   await button(nav,"Researchers").click();
   assert.equal(await link(nav,"My reports").getAttribute("href"),base+"/reports");
   assert.equal(await link(nav,"Rewards").getAttribute("href"),base+"/rewards");
-  await button(nav,"Projects").click();
+  await button(nav,"Customers").click();
   assert.equal(await link(nav,"Workspace").getAttribute("href"),base+"/workspace");
   await nav.getByText(short(lab.vault),{exact:true}).waitFor();
   await nav.getByText(lab.policy.title,{exact:true}).waitFor();
@@ -178,7 +178,7 @@ test("Lab stays selected through Home and mobile navigation until an explicit Sa
   const main = page.getByRole("navigation",{name:"Main"});
   const selector = page.getByRole("combobox",{name:"Program"});
   const home = async () => {
-    await link(page,"CipherBounty").click();
+    await link(page,"Hushbug").click();
     await page.waitForURL(origin+"/");
   };
   await page.goto(origin+base);
@@ -196,7 +196,7 @@ test("Lab stays selected through Home and mobile navigation until an explicit Sa
   await page.setViewportSize({width:320,height:800});
   await button(page,"Open navigation menu").click();
   const mobile = page.getByRole("navigation",{name:"Mobile"});
-  await button(mobile,"Projects").click();
+  await button(mobile,"Customers").click();
   assert.equal(await link(mobile,"Workspace").getAttribute("href"),base+"/workspace");
   await button(mobile,"Researchers").click();
   await link(mobile,"Rewards").click();
@@ -235,7 +235,7 @@ test("the active program on Home is scoped to the connected wallet",async t=>{
   await page.route(origin+"/api/auth/logout",r=>r.fulfill({json:{ok:true}}));
   await startLoginFromPublicPage(page,base);
   await button(page,short(recipient)).waitFor();
-  await link(page,"CipherBounty").click();
+  await link(page,"Hushbug").click();
   await page.waitForURL(origin+"/");
   const nav = page.getByRole("navigation",{name:"Main"});
   for(const [account,prefix] of [[sponsor,""],[recipient,base]]) {

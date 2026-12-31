@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { AppShell } from "@/components/app-shell";
+import "@fontsource-variable/gabarito";
 import "@fontsource-variable/geist";
 import "@fontsource-variable/geist-mono";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "CipherBounty | Private bug bounty payouts", template: "%s | CipherBounty" },
+  title: { default: "Hushbug | Private bug bounty payouts", template: "%s | Hushbug" },
   description: "A bug bounty escrow that picks each reward from an encrypted severity and pays researchers with Zama on BSC Testnet.",
-  icons: { icon: "/cipher.png" },
 };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return <html lang="en" suppressHydrationWarning>

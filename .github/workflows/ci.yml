@@ -1,4 +1,4 @@
-name: CipherBounty CI
+name: Hushbug CI
 
 on:
   push:

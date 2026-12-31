@@ -5,7 +5,8 @@ export function RewardTerms({ project, proven }: { project: Project; proven?: bo
   if (automatic(project) && project.minimums) return <div className="stack-tight">
     <strong>What you’re signing</strong>
     <p className="subtle">For 30 days, the triager can link this report’s reward to this wallet.
-      That makes your wallet and reward reference public. Your signature grants no token approval.</p>
+      That makes your wallet and reward reference public. Your signature grants no token approval.
+      Your wallet shows this contract under its original name, CipherBounty.</p>
     <p className="subtle">The customer fixed one encrypted reward per severity when the program opened. Public minimums:
       {" "}{severities.map((severity, i) => severity + " " + project.minimums![i]).join(", ")} cUSDCMock.</p>
     <p className="subtle">Acceptance alone locks nothing. The contract tries to lock your reward when the triager sets the severity,
@@ -17,7 +18,8 @@ export function RewardTerms({ project, proven }: { project: Project; proven?: bo
   return <div className="stack-tight">
     <strong>What you’re signing</strong>
     <p className="subtle">For 30 days, the triager can authorize this wallet for this report.
-      Authorization makes your wallet and reward reference public. Your signature grants no token approval.</p>
+      Authorization makes your wallet and reward reference public. Your signature grants no token approval.
+      Your wallet shows this contract under its original name, CipherBounty.</p>
     <p className="subtle">Acceptance does not guarantee payment. The customer chooses the amount up to {project.cap} cUSDCMock
       and has {days(project.settlement)} after intake closes to reserve it. Reserved funds remain claimable after settlement.</p>
   </div>;

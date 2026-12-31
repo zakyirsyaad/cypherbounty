@@ -2,13 +2,14 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { encodeFunctionData } from "viem";
-import { Check, Eye, EyeOff, LockKeyhole } from "lucide-react";
+import { Check, Eye, EyeOff } from "lucide-react";
 import { chain } from "@shared/network";
 import { display, escrowV3At, fundsBusy, reviewOpen, severities } from "@shared/program";
 import { proofHint } from "@/lib/opening";
 import { revealError } from "@/lib/reveal-error";
 import { withZamaV3 } from "@/lib/transactions";
 import { useActions } from "@/lib/wallet-actions";
+import { HushBar } from "./brand";
 import { Dialog, Retry } from "./common";
 
 /** The rewards never change after opening, so one read is enough. Only the customer can decrypt them all. */
@@ -42,7 +43,7 @@ export function RewardTable() {
     </div>
     <dl className="facts settings">
       {severities.map((severity, i) => <div key={severity}><dt>{severity}</dt>
-        <dd>{amounts ? amounts[i] + " cUSDCMock" : <span className="masked"><LockKeyhole size={14}/>••••••</span>}</dd></div>)}
+        <dd>{amounts ? amounts[i] + " cUSDCMock" : <HushBar>Hidden</HushBar>}</dd></div>)}
     </dl>
     <small>Fixed when the program opened. Only this wallet can reveal the full table.</small>
     {error && <p role="alert">{error}</p>}
