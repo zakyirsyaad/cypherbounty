@@ -39,6 +39,7 @@ Only Nginx listens to the internet. PostgreSQL has no port on the server. The ap
    - `/api/programs` lists the programs, so the app reaches the database.
    - The program page of **CipherBounty Browser** shows **Open**, so the app reaches BSC Testnet.
    - **Log in** with a wallet works, so the origin and the address header are right.
+   - `curl -sI https://hushbug.zorvolabs.xyz | grep -i strict-transport` prints a line, so Certbot kept the security header.
    - `curl -m 5 http://<server IP>:3097` fails.
 
 ## Demo data
@@ -63,13 +64,13 @@ docker compose run --rm migrate npm run web:seed:release
 
 ## Backup
 
-`hosting/backup.sh` writes a dump to `~/backups/hushbug`, checks that PostgreSQL can read its contents list and deletes dumps older than 14 days. Run it once by hand, which also creates the folder for the log. Then run it every night with `crontab -e`:
+`hosting/backup.sh` writes a dump to `~/backups/hushbug`, reads the whole dump back and deletes dumps older than 14 days. Run it once by hand, which also creates the folder for the log. Then run it every night with `crontab -e`:
 
 ```text
 30 19 * * * $HOME/apps/hushbug/hosting/backup.sh >> $HOME/backups/hushbug.log 2>&1
 ```
 
-The dumps stay on the same server, so copy one elsewhere from time to time. A report you delete stays in the dumps for up to 14 days. Only a restore proves that a dump is complete, so practise one with `hosting/restore.sh <file>`. Without `--switch` it loads the dump into a separate database, prints the row counts and removes that database.
+The dumps stay on the same server, so copy one elsewhere from time to time. A report you delete stays in the dumps for up to 14 days. Practise a restore with `hosting/restore.sh <file>`. Without `--switch` it loads the dump into a separate database, prints the row counts and removes that database.
 
 ## Update and roll back
 

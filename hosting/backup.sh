@@ -10,7 +10,8 @@ file="$target/hushbug-$(date -u +%Y%m%dT%H%M%SZ).dump"
 mkdir -p "$target"
 trap 'rm -f "$file.part"' EXIT
 docker compose exec -T db pg_dump -U hushbug -Fc hushbug > "$file.part"
-docker compose exec -T db pg_restore --list < "$file.part" > /dev/null
+# This reads all data. --list would accept a dump that was cut off.
+docker compose exec -T db pg_restore -f /dev/null < "$file.part"
 mv "$file.part" "$file"
 find "$target" -name 'hushbug-*.dump' -mtime +"$keep_days" -delete
 echo "$(date -u +%FT%TZ) saved $file ($(du -h "$file" | cut -f1))"
