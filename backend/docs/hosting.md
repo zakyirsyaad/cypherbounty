@@ -53,7 +53,7 @@ pg_dump -h ~/.local/share/cipherbounty/web-db -p 5497 -d postgres -n cipherbount
 scp hushbug-local.dump <server>:
 ```
 
-On the server, run `hosting/restore.sh ~/hushbug-local.dump` to check the dump, then the same command with `--switch` to use it. The switch ends all logins. The previous database stays as `hushbug_before_<time>` until you drop it.
+On the server, run `hosting/restore.sh ~/hushbug-local.dump` to check the dump, then the same command with `--switch` to use it. The switch ends all logins. The previous data stays in the schema `cipherbounty_before_<time>` until you drop it.
 
 **To start without reports,** seed the public metadata instead. Every program then waits for its triager to register a key.
 
@@ -70,7 +70,19 @@ docker compose run --rm migrate npm run web:seed:release
 30 19 * * * $HOME/apps/hushbug/hosting/backup.sh >> $HOME/backups/hushbug.log 2>&1
 ```
 
-The dumps stay on the same server, so copy one elsewhere from time to time. A report you delete stays in the dumps for up to 14 days. Practise a restore with `hosting/restore.sh <file>`. Without `--switch` it loads the dump into a separate database, prints the row counts and removes that database.
+The dumps stay on the same server, so copy one elsewhere from time to time. A report you delete stays in the dumps for up to 14 days. Practise a restore with `hosting/restore.sh <file>`. Without `--switch` it loads the dump in a transaction, prints the row counts and undoes everything.
+
+## Use Supabase for the database
+
+The app can use a Supabase project instead of the PostgreSQL in Docker. Supabase then stores the same data: public keys, policies, sessions and encrypted reports. It can't open the reports.
+
+1. Create a project in the region closest to the server. Turn off the Data API, because the app connects to PostgreSQL directly. The app's tables are in the schema `cipherbounty`, which that API doesn't expose by default.
+2. On the server, run `hosting/supabase.sh`. It asks for the **Session pooler** address and the project's database password, creates the role `hushbug` and writes `hosting/.env.supabase`. It doesn't save the project's password.
+3. Move the data with `hosting/switch-database.sh .env.supabase`. It stops the app, makes a backup, loads it into Supabase and starts the app again, which takes about a minute. If a step fails, the app goes on with the database in Docker.
+
+The old settings stay in `hosting/.env.previous`, and the database in Docker keeps the data from before the move. `hosting/switch-database.sh .env.previous` goes back and takes newer reports along.
+
+Connections use TLS, and [`supabase-root-2021.crt`](../../hosting/supabase-root-2021.crt) is the only authority they accept. It expires on 26 April 2031. Supabase pauses a free project after about a week with little activity, and the app then answers 503 until you resume it in the dashboard. Free projects have no backups of their own, so keep the nightly `hosting/backup.sh`.
 
 ## Update and roll back
 
@@ -95,4 +107,4 @@ If you change `hosting/nginx.conf`, edit the installed copy by hand, because Cer
 
 Every API request returns 503 with `CIPHERBOUNTY_CLIENT_IP_HEADER` in the log: Nginx doesn't send `X-Real-IP`. Sign-in returns 403: `HUSHBUG_ORIGIN` differs from the address in the browser.
 
-`docker compose down -v` deletes the database. Use `docker compose stop` to take the app offline.
+`docker compose down -v` deletes the database in Docker. Use `docker compose stop` to take the app offline.

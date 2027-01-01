@@ -1,39 +1,35 @@
 #!/usr/bin/env bash
-# Loads a dump into a new database and shows what it holds. With --switch the app starts using it,
-# and the previous database stays on the server under another name.
+# Loads a dump next to the current data and shows what it holds. With --switch the app uses it from then on,
+# and the previous data stays in the database under another name.
 set -euo pipefail
 dump="${1:?Usage: restore.sh <file.dump> [--switch]}"
 [[ -r "$dump" ]] || { echo "Cannot read $dump"; exit 1; }
 [[ -z "${2:-}" || "$2" == --switch ]] || { echo "Unknown option: $2"; exit 1; }
 dump="$(cd "$(dirname "$dump")" && pwd)/$(basename "$dump")"
 cd "$(dirname "$0")"
-stamp="$(date -u +%Y%m%d%H%M%S)"
-restored="hushbug_restored_$stamp"
-sql() { docker compose exec -T db psql -qU hushbug -v ON_ERROR_STOP=1 -At -d "$1" -c "$2"; }
+previous="cipherbounty_before_$(date -u +%Y%m%d%H%M%S)"
+client() { docker compose run --rm -T client "$@"; }
 
-finish() {
-  sql postgres "DROP DATABASE IF EXISTS $restored"
-  [[ -z "${stopped:-}" ]] || docker compose up -d app
-}
-trap finish EXIT
+sql="$(mktemp)"
+trap 'rm -f "$sql"' EXIT
+# Everything runs in one transaction, so the app sees either the old data or all of the new data.
+{
+  echo "BEGIN;"
+  echo "SELECT 'ALTER SCHEMA cipherbounty RENAME TO $previous' WHERE to_regnamespace('cipherbounty') IS NOT NULL \gexec"
+  client pg_restore -f - --no-owner --no-privileges < "$dump"
+  for table in programs report_keys reports chain_events; do
+    echo "SELECT '$table: ' || count(*) FROM cipherbounty.$table;"
+  done
+  # Old logins must not work on the restored data.
+  echo "TRUNCATE cipherbounty.sessions, cipherbounty.challenges;"
+  # A pooler can give this connection to the app later, and the dump empties the search path.
+  echo "RESET ALL;"
+  if [[ "${2:-}" == --switch ]]; then echo "COMMIT;"; else echo "ROLLBACK;"; fi
+} > "$sql"
+client psql -qAt -v ON_ERROR_STOP=1 < "$sql" | grep -E '^[a-z_]+: [0-9]+$'
 
-sql postgres "CREATE DATABASE $restored TEMPLATE template0"
-docker compose exec -T db pg_restore -U hushbug --no-owner --no-privileges --exit-on-error -d "$restored" < "$dump"
-for table in programs report_keys reports chain_events; do
-  rows="$(sql "$restored" "SELECT count(*) FROM cipherbounty.$table")"
-  echo "$table: $rows"
-done
-
-if [[ "${2:-}" != --switch ]]; then
+if [[ "${2:-}" == --switch ]]; then
+  echo "The app now uses this dump. Any previous data is in the schema $previous."
+else
   echo "The dump is readable. Nothing changed. Add --switch to use it."
-  exit
 fi
-# Old logins must not work on the restored data.
-sql "$restored" "TRUNCATE cipherbounty.sessions, cipherbounty.challenges"
-stopped=yes
-docker compose stop app
-# One call is one transaction, so there is always a database named hushbug.
-sql postgres "ALTER DATABASE hushbug RENAME TO hushbug_before_$stamp; ALTER DATABASE $restored RENAME TO hushbug"
-docker compose up -d --wait app
-trap - EXIT
-echo "The app now uses this dump. The previous database is hushbug_before_$stamp."

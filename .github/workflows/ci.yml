@@ -116,8 +116,32 @@ jobs:
           hosting/restore.sh "$dump"
           test "$(sql 'SELECT count(*) FROM cipherbounty.report_keys')" = 0
           hosting/restore.sh "$dump" --switch
+          head --bytes "$(($(stat --format %s "$dump") / 2))" "$dump" > "$RUNNER_TEMP/cut.dump"
+          if hosting/restore.sh "$RUNNER_TEMP/cut.dump" --switch; then exit 1; fi
           test "$(sql 'SELECT count(*) FROM cipherbounty.report_keys')" = 1
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' -H 'X-Real-IP: 203.0.113.5' http://127.0.0.1:3097/api/programs)" = 200
+      - name: Move to another database server and back
+        working-directory: hosting
+        run: |
+          export HUSHBUG_BACKUPS="$RUNNER_TEMP/backups"
+          docker run --detach --name other --network hushbug_default -e POSTGRES_PASSWORD=other postgres:17-alpine
+          for _ in {1..30}; do docker exec other pg_isready -qh 127.0.0.1 && break; sleep 1; done
+          docker exec other psql -U postgres -v ON_ERROR_STOP=1 -c "CREATE ROLE hushbug LOGIN PASSWORD 'other'" \
+            -c "ALTER ROLE hushbug SET search_path = cipherbounty, pg_catalog" -c "GRANT CREATE ON DATABASE postgres TO hushbug"
+          settings() { grep -v '^HUSHBUG_DB_' .env; printf 'HUSHBUG_DB_%s\n' "HOST=$1" USER=hushbug PASSWORD=other NAME=postgres; }
+          served() { curl --silent --output /dev/null --write-out '%{http_code}' -H 'X-Real-IP: 203.0.113.5' http://127.0.0.1:3097/api/programs; }
+          keys() { docker compose run --rm -T client psql -Atc 'SELECT count(*) FROM report_keys' < /dev/null; }
+          settings nowhere > .env.broken
+          if ./switch-database.sh .env.broken; then exit 1; fi
+          test "$(served)" = 200
+          settings other > .env.other
+          ./switch-database.sh .env.other
+          grep -q '^HUSHBUG_DB_HOST=other$' .env
+          test "$(served)" = 200
+          test "$(keys)" = 1
+          ./switch-database.sh .env.previous
+          docker rm --force other
+          test "$(served)" = 200
       - name: Show the logs
         if: failure()
         working-directory: hosting

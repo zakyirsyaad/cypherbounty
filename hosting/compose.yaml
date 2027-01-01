@@ -8,13 +8,26 @@ x-settings: &settings
   CIPHERBOUNTY_ORIGIN: ${HUSHBUG_ORIGIN:-https://hushbug.zorvolabs.xyz}
   # Next fills in x-forwarded-for by itself, which would hide a proxy that does not send it.
   CIPHERBOUNTY_CLIENT_IP_HEADER: x-real-ip
-  CIPHERBOUNTY_DATABASE_URL: postgres://hushbug:${HUSHBUG_DB_PASSWORD:?Set HUSHBUG_DB_PASSWORD in hosting/.env}@db:5432/hushbug
+  CIPHERBOUNTY_DATABASE_URL: postgres://${HUSHBUG_DB_USER:-hushbug}:${HUSHBUG_DB_PASSWORD:?Set HUSHBUG_DB_PASSWORD in hosting/.env}@${HUSHBUG_DB_HOST:-db}:5432/${HUSHBUG_DB_NAME:-hushbug}?sslmode=${HUSHBUG_DB_SSLMODE:-disable}&sslrootcert=/certs/supabase-root-2021.crt
   CIPHERBOUNTY_RPC: ${CIPHERBOUNTY_RPC:-}
   CIPHERBOUNTY_LOG_RPC: ${CIPHERBOUNTY_LOG_RPC:-}
+
+# For psql, pg_dump and pg_restore. They read the password from here, so it never shows up in a process list.
+x-client: &client
+  PGHOST: ${HUSHBUG_DB_HOST:-db}
+  PGUSER: ${HUSHBUG_DB_USER:-hushbug}
+  PGPASSWORD: ${HUSHBUG_DB_PASSWORD:?Set HUSHBUG_DB_PASSWORD in hosting/.env}
+  PGDATABASE: ${HUSHBUG_DB_NAME:-hushbug}
+  PGSSLMODE: ${HUSHBUG_DB_SSLMODE:-disable}
+  PGSSLROOTCERT: /certs/supabase-root-2021.crt
+
+x-certs: &certs
+  - ./supabase-root-2021.crt:/certs/supabase-root-2021.crt:ro
 
 services:
   db:
     image: postgres:17-alpine
+    # Unused when HUSHBUG_DB_HOST names another server.
     restart: unless-stopped
     # Failed statements and their values can hold wallets, so they stay out of the log.
     command: [postgres, -c, log_min_error_statement=panic, -c, log_parameter_max_length_on_error=0]
@@ -33,11 +46,21 @@ services:
       timeout: 5s
       retries: 6
 
+  client:
+    image: postgres:17-alpine
+    profiles: [client]
+    entrypoint: []
+    environment: *client
+    volumes: *certs
+    security_opt: [no-new-privileges:true]
+    logging: *logs
+
   migrate:
     image: hushbug-tools
     build: { context: .., dockerfile: hosting/Dockerfile, target: tools }
     command: [npm, run, -s, "web:db"]
     environment: *settings
+    volumes: *certs
     depends_on:
       db: { condition: service_healthy }
     logging: *logs
@@ -48,6 +71,7 @@ services:
     restart: unless-stopped
     init: true
     environment: *settings
+    volumes: *certs
     # Only Nginx on this server may reach the app. It sets the visitor's address, which the app trusts.
     ports: ["127.0.0.1:3097:3097"]
     depends_on:
