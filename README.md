@@ -105,6 +105,6 @@ Install [Foundry](https://getfoundry.sh/introduction/installation/) with Forge 1
 | `npm run test:web:bootstrap` | Rebuild public history twice in a fresh database using RPC |
 | `npm run test:fork && npm run test:relayer` | Local testnet fork, wrapper compatibility and a fresh SDK input proof |
 
-The tests above do not broadcast transactions. See [CI](.github/workflows/ci.yml) for the automated subset. The [judge guide](frontend/docs/judges.md) covers decryption permissions, how to reproduce each proof and limitations. Additional implementation notes cover [architecture](backend/docs/architecture.md), [contract operations](backend/docs/contracts.md), [the browser workflow](frontend/docs/web.md) and [recovery](backend/docs/operations.md).
+The tests above do not broadcast transactions. See [CI](.github/workflows/ci.yml) for the automated subset. The [judge guide](frontend/docs/judges.md) covers decryption permissions, how to reproduce each proof and limitations. Additional implementation notes cover [architecture](backend/docs/architecture.md), [contract operations](backend/docs/contracts.md), [the browser workflow](frontend/docs/web.md), [recovery](backend/docs/operations.md) and [hosting](backend/docs/hosting.md).
 
 [Security](SECURITY.md) · [Component origins and third-party notices](THIRD_PARTY_NOTICES.md)

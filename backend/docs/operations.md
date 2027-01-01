@@ -12,12 +12,12 @@ The [recovery and mainnet readiness guide](readiness.md) covers failure scenario
 
 ## Run it on a server
 
-The app isn't hosted yet. This section lists the settings the demo needs behind an HTTPS proxy.
+[Put Hushbug online](hosting.md) has the steps and the files for a server with Docker and Nginx. This section lists the settings the demo needs behind an HTTPS proxy.
 
 | Variable | Value |
 | --- | --- |
 | `CIPHERBOUNTY_ORIGIN` | The full public origin, for example `https://demo.example`. The session cookie becomes `Secure`, and requests from other hosts are refused. |
-| `CIPHERBOUNTY_CLIENT_IP_HEADER` | The header in which the proxy puts the visitor's address, for example `x-forwarded-for`. Required if the origin isn't localhost. The server uses the last address in the header, so the proxy must add or replace it on every request, and nobody may reach the app without going through the proxy. Otherwise visitors can fill in the header themselves and get around the sign-in limit and the API request limit. Without this setting, sign-in returns 503. If it is set but a request arrives without the header, every API request returns 503, so send health checks through the proxy or to an ordinary page. |
+| `CIPHERBOUNTY_CLIENT_IP_HEADER` | The header in which the proxy puts the visitor's address, for example `x-real-ip`. Next fills in `x-forwarded-for` by itself when it is missing, which hides a proxy that doesn't send it. Required if the origin isn't localhost. The server uses the last address in the header, so the proxy must add or replace it on every request, and nobody may reach the app without going through the proxy. Otherwise visitors can fill in the header themselves and get around the sign-in limit and the API request limit. Without this setting, sign-in returns 503. If it is set but a request arrives without the header, every API request returns 503, so send health checks through the proxy or to an ordinary page. |
 | `CIPHERBOUNTY_BIND`, `PORT` | Address and port for `npm run web:start`. The defaults are `127.0.0.1` and `3097`. If the address isn't loopback, set `CIPHERBOUNTY_ORIGIN` too. Without it, sign-in returns 503. The same happens if you run `next` directly without `CIPHERBOUNTY_BIND`, because Next listens on every address. |
 | `CIPHERBOUNTY_DATABASE_URL` | The PostgreSQL connection. Run the migrations through `npm run web:db` with the same variable. Don't set it while running tests. The app sets `search_path` through the connection's startup options, which some connection poolers refuse. Use a direct connection in that case. |
 | `CIPHERBOUNTY_RPC` | Chain 97 RPC for status, roles, receipts and the demo checks on the server. The activity indexer uses `CIPHERBOUNTY_LOG_RPC`. Two public RPCs are the fallback. It must be an HTTP address. Its value never reaches browser code or the server log, but the `testnet:verify` scripts use it too and can print it when they fail. Browsers keep using the public RPCs. |

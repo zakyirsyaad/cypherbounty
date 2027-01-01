@@ -1,0 +1,66 @@
+name: hushbug
+
+x-logs: &logs
+  driver: json-file
+  options: { max-size: 10m, max-file: "3" }
+
+x-settings: &settings
+  CIPHERBOUNTY_ORIGIN: ${HUSHBUG_ORIGIN:-https://hushbug.zorvolabs.xyz}
+  # Next fills in x-forwarded-for by itself, which would hide a proxy that does not send it.
+  CIPHERBOUNTY_CLIENT_IP_HEADER: x-real-ip
+  CIPHERBOUNTY_DATABASE_URL: postgres://hushbug:${HUSHBUG_DB_PASSWORD:?Set HUSHBUG_DB_PASSWORD in hosting/.env}@db:5432/hushbug
+  CIPHERBOUNTY_RPC: ${CIPHERBOUNTY_RPC:-}
+  CIPHERBOUNTY_LOG_RPC: ${CIPHERBOUNTY_LOG_RPC:-}
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    # Failed statements and their values can hold wallets, so they stay out of the log.
+    command: [postgres, -c, log_min_error_statement=panic, -c, log_parameter_max_length_on_error=0]
+    environment:
+      POSTGRES_USER: hushbug
+      POSTGRES_DB: hushbug
+      POSTGRES_PASSWORD: ${HUSHBUG_DB_PASSWORD:?Set HUSHBUG_DB_PASSWORD in hosting/.env}
+      POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale=C
+    volumes: [data:/var/lib/postgresql/data]
+    mem_limit: 512m
+    security_opt: [no-new-privileges:true]
+    logging: *logs
+    healthcheck:
+      test: [CMD, pg_isready, -U, hushbug, -d, hushbug]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  migrate:
+    image: hushbug-tools
+    build: { context: .., dockerfile: hosting/Dockerfile, target: tools }
+    command: [npm, run, -s, "web:db"]
+    environment: *settings
+    depends_on:
+      db: { condition: service_healthy }
+    logging: *logs
+
+  app:
+    image: hushbug-app
+    build: { context: .., dockerfile: hosting/Dockerfile, target: app }
+    restart: unless-stopped
+    init: true
+    environment: *settings
+    # Only Nginx on this server may reach the app. It sets the visitor's address, which the app trusts.
+    ports: ["127.0.0.1:3097:3097"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    mem_limit: 1g
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    logging: *logs
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3097/').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      start_period: 30s
+
+volumes:
+  data:

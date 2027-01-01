@@ -16,7 +16,7 @@ Program baru memakai V3. Pada 27 Desember 2026 [satu program V3](https://testnet
 
 **Demo khusus chain 97 dengan cUSDCMock dan laporan sintetis.** Frontend dan PostgreSQL dijalankan lokal. Kontrak belum diaudit independen. Jangan gunakan dana mainnet, kunci produksi atau laporan kerentanan nyata.
 
-[Panduan tiga peran](frontend/docs/web.md) · [Arsitektur](backend/docs/architecture.md) · [Bukti testnet](backend/docs/testnet.md) · [Kontrak dan SDK](backend/docs/contracts.md) · [Operasional](backend/docs/operations.md) · [Asal komponen](THIRD_PARTY_NOTICES.md)
+[Panduan tiga peran](frontend/docs/web.md) · [Arsitektur](backend/docs/architecture.md) · [Bukti testnet](backend/docs/testnet.md) · [Kontrak dan SDK](backend/docs/contracts.md) · [Operasional](backend/docs/operations.md) · [Hosting](backend/docs/hosting.md) · [Asal komponen](THIRD_PARTY_NOTICES.md)
 
 ## Struktur proyek
 
