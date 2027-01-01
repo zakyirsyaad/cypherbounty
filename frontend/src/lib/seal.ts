@@ -62,6 +62,11 @@ export function makeKey(passphrase: string) {
     passphrase, format: "armored" });
 }
 
+export async function hasFingerprint(armor: string, fingerprint: string) {
+  try { return (await readPrivateKey({ armoredKey: armor })).getFingerprint() === fingerprint; }
+  catch { return false; }
+}
+
 export async function unlock(armor: string, passphrase: string, fingerprint?: string) {
   try {
     const privateKey = await readPrivateKey({ armoredKey: armor });

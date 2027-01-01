@@ -131,8 +131,9 @@ const publicBalance = () => rpc.readContract({ address: usdc, abi: erc20Abi, fun
   args: [accounts.recipient.address] });
 
 async function reportKey(page, role) {
-  const field = page.locator("[name=passphrase]");
-  await field.waitFor();
+  const field = page.locator("[name=passphrase]"), choose = button(page, "Use a passphrase instead");
+  await field.or(choose).waitFor();
+  if (await choose.count()) await choose.click();
   await field.fill(state.passphrases[role]);
   const repeat = page.locator("[name=confirm]");
   const fresh = await repeat.count() > 0;

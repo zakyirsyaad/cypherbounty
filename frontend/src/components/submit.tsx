@@ -201,7 +201,7 @@ export function SubmitPage() {
 
 const beforeSubmit: Step[] = [
   { title: "Log in as a researcher", state: "now", text: "Use the same wallet for the report and its reward." },
-  { title: "Create a report key", state: "waiting", text: "It stays in this browser, locked with a passphrase you choose." },
+  { title: "Create a report key", state: "waiting", text: "It stays in this browser, locked by your wallet or a passphrase." },
   { title: "Write the report", state: "waiting", text: "Your browser encrypts it for you and the triager before it is sent." },
   { title: "Sign the reward consent", state: "waiting", text: "This lets the triager link a reward to your wallet. It costs no gas." },
 ];

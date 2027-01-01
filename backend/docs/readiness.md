@@ -45,7 +45,7 @@ FOUNDRY_RPC_ENDPOINTS='{ bnb_smart_chain_testnet = "https://bsc-testnet-rpc.publ
 1. Pause writes and preserve the affected data. Take a protected copy before a restore. Use a separate target, restricted database credentials and a trusted backup. Keep PostgreSQL off the public network.
 2. Exclude login challenges and sessions from the restore. Apply migrations, reconcile the current triager, check policy commitments and match the latest checkpoint hashes to the chain. Review retention holds before resuming cleanup.
 3. Run `npm run web:index` against the intended database. Compare confirmed claim references against transaction receipts. The public index can rebuild payment metadata. Reports, private notes, signed approvals and unpublished drafts require a database backup.
-4. Test an authorized synthetic decryption and a denied old assignment before reopening the app. Report keys and passphrases stay with users. A lost encryption key may make an old report unrecoverable. A role rotation cannot retract downloaded plaintext.
+4. Test an authorized synthetic decryption and a denied old assignment before reopening the app. Report keys, and the signatures or passphrases that open them, stay with users. A lost encryption key may make an old report unrecoverable. A role rotation cannot retract downloaded plaintext.
 5. For an empty-database exercise, `npm run test:web:bootstrap` imports public history twice, checks payment references and ensures no private data appears. The test needs access to BSC Testnet.
 
 ## Before any production release

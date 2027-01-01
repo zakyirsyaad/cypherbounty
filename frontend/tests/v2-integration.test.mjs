@@ -104,6 +104,7 @@ test("one V2 browser award passes through private review, revision, claim, opt-i
       return page;
     }
     async function key(page,wallet,create=false) {
+      if (create) await button(page,"Use a passphrase instead").click();
       await page.locator("[name=passphrase]").fill(pass(wallet));
       if (create) await page.locator("[name=confirm]").fill(pass(wallet));
       await button(page,create?"Create and sign key":"Unlock key").click();
