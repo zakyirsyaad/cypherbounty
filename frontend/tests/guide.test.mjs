@@ -85,10 +85,10 @@ test("desktop navigation supports hover, keyboard and direct resource links",asy
   await ready(page);
   const header=page.getByRole("banner");
   const nav=header.getByRole("navigation",{name:"Main"});
-  const projects=button(nav,"Projects");
+  const projects=button(nav,"Customers");
   const researchers=button(nav,"Researchers");
   const resources=button(nav,"Resources");
-  assert.ok(await link(header,"Explore bounties").isVisible());
+  assert.ok(await link(header,"Browse programs").isVisible());
   assert.ok(await button(header,"Log in").isVisible());
   assert.equal(await button(header,"Connect wallet").count(),0);
   assert.equal(await link(page.locator("main"),"Browse programs").count(),0);
@@ -103,7 +103,7 @@ test("desktop navigation supports hover, keyboard and direct resource links",asy
   await link(nav,"My reports").hover();
   assert.equal(await researchers.getAttribute("aria-expanded"),"true");
   assert.doesNotMatch(await header.innerText(),/audit comp/i);
-  await link(header,"CipherBounty").hover();
+  await link(header,"Hushbug").hover();
   await link(nav,"My reports").waitFor({state:"hidden"});
 
   await resources.focus();
@@ -119,7 +119,7 @@ test("desktop navigation supports hover, keyboard and direct resource links",asy
   await link(nav,"Privacy playground").hover();
   await screenshot(page,"desktop-resources",{fullPage:false});
   assert.ok(await link(nav,"Privacy playground").isVisible());
-  await link(header,"CipherBounty").hover();
+  await link(header,"Hushbug").hover();
   await link(nav,"Privacy playground").waitFor({state:"hidden"});
   await projects.click();
   await link(nav,"Workspace").waitFor();
@@ -154,7 +154,7 @@ test("mobile visitors reach the catalog or start a program without opening a wal
   const page=await open(t,320,true);
   const main=page.getByRole("main");
   await page.route(origin+"/api/programs",r=>r.fulfill({json:[]}));
-  for(const [width,label,path] of [[320,"Explore bounties","/programs"],[390,"Create program","/programs/new"]]) {
+  for(const [width,label,path] of [[320,"Browse programs","/programs"],[390,"Create program","/programs/new"]]) {
     await page.setViewportSize({width,height:760});
     await page.goto(origin);
     await ready(page);
@@ -174,7 +174,7 @@ test("mobile accordion works at 320px and releases the dialog on desktop resize"
   await button(page,"Dark mode").tap();
   const menu=button(page,"Open navigation menu");
   const dialog=page.getByRole("dialog",{name:"Navigation"});
-  assert.ok(await link(page.getByRole("main"),"Explore bounties").isVisible());
+  assert.ok(await link(page.getByRole("main"),"Browse programs").isVisible());
   await menu.focus();
   await page.keyboard.press("Enter");
   await button(dialog,"Log in").focus();
@@ -195,7 +195,7 @@ test("mobile accordion works at 320px and releases the dialog on desktop resize"
   assert.equal(await resources.getAttribute("aria-expanded"),"false");
   await resources.tap();
   assert.equal(await resources.getAttribute("aria-expanded"),"true");
-  assert.equal(await link(dialog,"Explore bounties").getAttribute("href"),"/programs");
+  assert.equal(await link(dialog,"Browse programs").getAttribute("href"),"/programs");
   assert.doesNotMatch(await dialog.innerText(),/audit comp/i);
   await layout(page);
   await accessible(page);
@@ -209,9 +209,9 @@ test("mobile accordion works at 320px and releases the dialog on desktop resize"
   await link(dialog,"Rewards").waitFor();
   await page.setViewportSize({width:961,height:820});
   await dialog.waitFor({state:"hidden"});
-  await link(page,"Explore bounties").waitFor();
+  await link(page.getByRole("banner"),"Browse programs").waitFor();
   await layout(page);
-  await button(page.getByRole("navigation",{name:"Main"}),"Projects").tap();
+  await button(page.getByRole("navigation",{name:"Main"}),"Customers").tap();
   await link(page,"Workspace").waitFor();
 });
 
@@ -270,8 +270,28 @@ test("the V3 playground shows what the contract picked and what each role can re
   await link(page,"Try the privacy playground").click();
   await page.waitForURL(origin+"/demo/playground");
   await page.route(origin+"/api/programs",route=>route.fulfill({json:[]}));
-  await link(page,"Browse programs").click();
+  await link(page.locator("main"),"Browse programs").click();
   await page.getByText("No matching programs",{exact:true}).waitFor();
+});
+
+test("replay tables stay inside their card and the home beetle leaves the screen at 320 pixels",async t=>{
+  const page=await open(t,320,true);
+  await page.goto(origin);
+  await ready(page);
+  const left=await page.locator("#privacy > svg").evaluate(el=>el.getBoundingClientRect().left);
+  assert.ok(left<0,"the beetle starts at "+left);
+  await page.goto(origin+"/demo");
+  await ready(page);
+  const outside=[];
+  for(const [i,stage] of stages.entries()) {
+    await button(page,stage).tap();
+    const extra=await page.getByRole("table",{name:"Step "+(i+1)+" values"}).evaluate(table=>{
+      const card=table.parentElement, right=card.getBoundingClientRect().right-parseFloat(getComputedStyle(card).paddingRight);
+      return table.getBoundingClientRect().right-right;
+    });
+    if(extra>.5) outside.push(stage+" by "+extra);
+  }
+  assert.deepEqual(outside,[]);
 });
 
 for (const mobile of [false,true]) test((mobile?"mobile dark":"desktop light")+" role views and six replay steps",async t=>{
@@ -293,6 +313,16 @@ for (const mobile of [false,true]) test((mobile?"mobile dark":"desktop light")+"
     await layout(page);
     if(role==="Customer") await screenshot(page,"customer-"+(mobile?"mobile":"desktop"));
   }
+  // Changing the report must not change anything the public can read.
+  await act(button(page,"Second report"));
+  assert.deepEqual(await page.locator("#privacy dd").allTextContents(),fields.Public);
+  await act(button(page,"Customer"));
+  assert.deepEqual(await page.locator("#privacy dd").allTextContents(),
+    ["Paid","Private","Inferred: Medium","Readable","7 cUSDCMock","1 cUSDCMock"]);
+  // Reduced motion skips the animation, so no bar may stay on top of an open value.
+  const covered=await page.locator("#privacy dd > span:not(.hush)").evaluateAll(list=>
+    list.some(el=>!getComputedStyle(el,"::after").scale.startsWith("0")));
+  assert.equal(covered,false);
   if(mobile) await button(page,"Open navigation menu").tap();
   const nav=page.getByRole("navigation",{name:mobile?"Mobile":"Main"});
   await act(button(nav,"Resources"));
@@ -389,7 +419,7 @@ test("keyboard focus, anchor navigation, program catalog and BscScan destination
   for(const path of ["/demo","/"]) {
     await page.goto(origin+path);
     await ready(page);
-    await link(page,path==="/" ? "Explore bounties" : "Browse programs").click();
+    await link(path==="/" ? page.getByRole("banner") : page.locator("main"),"Browse programs").click();
     await page.waitForURL(origin+"/programs");
     await page.getByText("No matching programs",{exact:true}).waitFor();
   }

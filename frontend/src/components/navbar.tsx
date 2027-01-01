@@ -1,5 +1,4 @@
 "use client";
-import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, FileText, LayoutDashboard, LockKeyhole, Minus, Play, Plus, Receipt, Wallet, X } from "lucide-react";
@@ -7,8 +6,10 @@ import { useCatalog } from "@/lib/use-program";
 import { lastProgramPath, programTitle, rememberProgram } from "@/lib/program-memory";
 import { purgeExpiredDrafts } from "@/lib/report-draft";
 import { sandbox, short } from "@shared/program";
+import { BrandMark } from "./brand";
 import { Bnb, Modal } from "./common";
 import { WalletButton } from "./wallet";
+import { PageMap } from "./page-map";
 import { usePublicActions } from "./public-actions";
 import { WorkLinks } from "./my-work";
 import styles from "./navbar.module.css";
@@ -24,7 +25,7 @@ function sections(program: string, { guest, signedIn, canCreate, canResearch }: 
   ] : [];
   if (!signedIn && canResearch) research.push({ href: "/dashboard", label: "Dashboard", icon: LayoutDashboard });
   return [
-    { name: "Projects", links: projects },
+    { name: "Customers", links: projects },
     { name: signedIn ? "My work" : "Researchers", links: research },
     { name: "Resources", links: [
       { href: "/demo", label: "Guided demo", icon: Play },
@@ -119,7 +120,7 @@ export function Navbar({ pathname }: { pathname: string }) {
         <div id={id} className={styles.panel} data-work={work} hidden={!expanded}>
           {expanded && <div className={styles.links}>
             {work && <WorkLinks close={close}/>}
-            {((name === "Projects" && guest) || (work && links.length > 0)) && <p className={styles.context} id={id + "-program"}>
+            {((name === "Customers" && guest) || (work && links.length > 0)) && <p className={styles.context} id={id + "-program"}>
               <span>{programTitle(account,address) ?? "Selected program"}</span>
               <code>{short(address)}</code>
             </p>}
@@ -141,12 +142,12 @@ export function Navbar({ pathname }: { pathname: string }) {
   const network = <span className={styles.network}><Bnb/>BSC Testnet</span>;
   const explore = <Link className="btn secondary" href="/programs" prefetch={false}
     aria-current={pathname === "/programs" ? "page" : undefined} onClick={close}>
-    Explore bounties{mobile && <ArrowRight size={16} aria-hidden/>}
+    Browse programs{mobile && <ArrowRight size={16} aria-hidden/>}
   </Link>;
 
   const bar = <div className={"container " + styles.frame}>
-    <Link href="/" aria-label="CipherBounty" className={styles.brand} onClick={close}>
-      <Image src="/cipher.png" alt="" priority width={44} height={44}/><span>CipherBounty</span>
+    <Link href="/" aria-label="Hushbug" className={styles.brand} onClick={close}>
+      <BrandMark size={40}/><span>hushbug</span>
     </Link>
     {!mobile && <nav ref={desktop} aria-label="Main" className={styles.desktop}>{groups()}</nav>}
     <div className={styles.actions}>
@@ -160,7 +161,7 @@ export function Navbar({ pathname }: { pathname: string }) {
   </div>;
 
   return <header className={styles.header}>
-    <div className={styles.utility}><div className={"container " + styles.frame}>{network}</div></div>
+    <div className={styles.utility}><div className={"container " + styles.frame}>{pathname === "/" && <PageMap/>}{network}</div></div>
     {mobile ? <Modal title="Navigation" close={dismissMobile}>
       {bar}
       <nav aria-label="Mobile" className={"container " + styles.mobile}>

@@ -1,9 +1,9 @@
-# Run CipherBounty for a demo
+# Run Hushbug for a demo
 
 ## See the results without a wallet
 
 1. Follow the [local setup](../../README.md#run-the-full-app). The [home page](http://127.0.0.1:3097/), [guided demo](http://127.0.0.1:3097/demo), [playground](http://127.0.0.1:3097/demo/playground) and example catalog work without PostgreSQL. For the live registry and the workspaces, run `npm run web:db`. PostgreSQL uses a private Unix socket in `~/.local/share/cipherbounty/web-db` on port 5497. The script applies the [migrations](../../backend/db/migrations) in order and can be run again.
-2. Choose [Explore bounties](http://127.0.0.1:3097/programs) at the top right, or directly on the home page on a phone. Search for a program by name, address or scope. When the registry is available, use **Version** to filter V1, V2 or V3 and **Sort by → Highest reward** to compare the limit per reward in cUSDCMock. The catalog checks up to eight escrows per page. **My programs** shows the programs that the active wallet manages.
+2. Choose [Browse programs](http://127.0.0.1:3097/programs) at the top right, or directly on the home page on a phone. Search for a program by name, address or scope. When the registry is available, use **Version** to filter V1, V2 or V3 and **Sort by → Highest reward** to compare the limit per reward in cUSDCMock. The catalog checks up to eight escrows per page. **My programs** shows the programs that the active wallet manages.
 3. Open **CipherBounty Relay** after `npm run web:seed:release`. **Overview** shows the customer and the triager change. **Rules** contains the policy commitment. **Onchain activity** links the result of each operation to BscScan. Check the two deposits, the triager change, the claim marked **Paid** and the refund.
 4. The seed restores public metadata only. Reports and offchain approvals from another installation stay in that installation. To watch the review flow run automatically without buying tokens, run `npm run test:web:disclosure` after a production build. The test uses three browsers, a temporary local server on 3098, synthetic identities, a separate PostgreSQL database and simulated escrow status.
 
@@ -17,7 +17,7 @@ Choose **Open only** to check the whole catalog for readiness, including program
 2. Choose **Researcher**, **Customer** or **Triager**. The wallet list appears only after you choose a role.
 3. Choose a wallet on BSC Testnet, then click **Sign in** to sign the login message without gas. The right to manage a program follows the wallet address registered in the escrow.
 
-If you come from a form or a report link, click **Choose role** and pick the matching role to continue on that page. You can select **Choose another role** before you connect a wallet. The same tab can restore the connection after a reload. **Disconnect** clears the saved choice.
+If you open a form or a report link first, the page already knows its role: **Log in as Researcher** (or Customer, or Triager) opens the wallets directly and keeps you on that page. You can select **Choose another role** before you connect a wallet. [`/workspace`](http://127.0.0.1:3097/workspace) and [`/work`](http://127.0.0.1:3097/work) serve several roles, so they still ask with **Choose role**. The same tab can restore the connection after a reload. **Disconnect** clears the saved choice.
 
 | Role and login link | Dashboard | Tasks |
 | --- | --- | --- |
@@ -27,7 +27,7 @@ If you come from a form or a report link, click **Choose role** and pick the mat
 
 Replace `{vault}` with the escrow address. The **Customer** is the program owner (`owner`), called the sponsor in the [contract comments](../../backend/contracts/src/ProgramEscrowV2.sol#L11). New messages that approve a triager key or a publication use the name Customer. The app still verifies older stored approvals that use the name Sponsor.
 
-After you create a program, choose **Open customer dashboard** to see the funding and key setup steps. The link from **Copy workspace link** still opens the invitation that matches the receiving wallet's assignment.
+After you create a program, choose **Open customer dashboard**. **Program setup** lists what is done, what you can do now and what waits for the triager. The list goes away once researchers can submit reports. The link from **Copy workspace link** still opens the invitation that matches the receiving wallet's assignment.
 
 The **My work** menu and [`/work`](http://127.0.0.1:3097/work) follow the active role. Researchers go straight to the report dashboard. Customers see their own programs. Triagers see their assignments and invitations. If only one program matches, the app opens it directly.
 
@@ -35,7 +35,7 @@ To change roles with the same wallet, choose **My work** → **Choose another ro
 
 The links [`/workspace`](http://127.0.0.1:3097/workspace) and `/programs/{vault}/workspace` still work for triager invitations and old links. Only a Triager can accept an invitation, and only from the invited wallet. Choosing a role in the app doesn't change the assignment in the escrow. Check the program's name and short address before you continue.
 
-On the researcher dashboard, choose a report ID to open its details, **Renew consent** to renew the permission or **Claim reward** to review the claim. From the report or reward page of one program, choose **All my programs** to go back.
+On the researcher dashboard, five dots beside each report show how far it is: sent, in review, accepted, reward locked and paid. Choose a report ID to open its details, **Renew consent** to renew the permission or **Claim reward** to review the claim. From the report or reward page of one program, choose **All my programs** to go back.
 
 To test the role choice, the **My work** menu and the three dashboards with simulated wallets, run `npm run test:web:roles` while the app runs on port 3097.
 
@@ -80,7 +80,7 @@ Each reward has its own proof, so several rewards and one customer operation can
 
 ## Convert cUSDCMock to USDCMock
 
-In **Rewards**, choose **Convert to USDCMock**, enter an amount, then choose **Review conversion** → **Convert publicly** → **Finish conversion**. **This amount is public.** If you convert exactly one reward, people can find out what that reward was worth. If the bug isn't fixed yet, wait. An unfinished request is stored in this browser and appears again after a page reload. Don't clear the browser data before the conversion is finished. If the balance is too low, no tokens move.
+In **Rewards**, choose **Convert to USDCMock**, enter an amount, then choose **Review conversion** → **Convert publicly** → **Finish conversion**. Anyone can finish a conversion, but the tokens always go to your wallet. If someone else is first, the app tells you so. **This amount is public.** If you convert exactly one reward, people can find out what that reward was worth. If the bug isn't fixed yet, wait. An unfinished request is stored in this browser and appears again after a page reload. Don't clear the browser data before the conversion is finished. If the balance is too low, no tokens move.
 
 ## Report and pay in V1 and V2
 

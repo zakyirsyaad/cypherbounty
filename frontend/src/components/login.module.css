@@ -22,10 +22,12 @@
   text-align:left;
   align-items:center;
   justify-content:space-between;
-  gap:12px;
+  gap:16px;
   padding:16px;
   color:var(--sub);
 }
+.roles svg {flex:none}
+.roles > * > svg:first-child {color:var(--ink)}
 .roles > :first-child {border-radius:11px 11px 0 0}
 .roles > :last-child {border-radius:0 0 11px 11px}
 .roles > * + * {border-top:1px solid var(--edge)}
@@ -39,3 +41,4 @@
   :global(dialog) .roles > :is(a,button) {padding:10px 12px}
   .roles small {font-size:13px;line-height:18px}
 }
+.note {font-size:14px;line-height:1.55}

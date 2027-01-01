@@ -4,7 +4,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { createMessage, encrypt, readPrivateKey } from "openpgp";
 import { makeKey, openReport, sealReport, unlock } from "../src/lib/seal.ts";
-import { approvalStatement, escrow, keyStatement, triager } from "../../backend/shared/program.ts";
+import { approvalStatement, escrow, keyStatement, triager, verifyStoredKeyApproval, verifyStoredStatement } from "../../backend/shared/program.ts";
 import { publicationStatement } from "../../backend/shared/correspondence.ts";
 import { parseEnvelope } from "../../backend/server/envelope.ts";
 import { awardConsentTypedData } from "../../backend/packages/chain/src/input.ts";
@@ -18,6 +18,27 @@ test("both wallet approval prompts identify the program owner as Customer",()=>{
   for (const message of [approvalStatement(project, "sample"),publicationStatement(project,randomUUID(),triager,1,word())]) {
     assert.ok(message.split("\n").includes("Customer " + project.owner));
     assert.ok(!message.includes("Sponsor "));
+    assert.match(message, /Hushbug/);
+  }
+});
+
+test("signatures from before the rename keep working, and other wordings don't",async()=>{
+  const owner = privateKeyToAccount(generatePrivateKey()), wallet = privateKeyToAccount(generatePrivateKey());
+  const project = { address: escrow.address, owner: owner.address, triager };
+  const oldKey = ["Register my CipherBounty report encryption key.","BSC Testnet (97)",
+    "Escrow "+escrow.address,"Account "+wallet.address,"Fingerprint sample"].join("\n");
+  const verifyKey = signature => verifyStoredStatement(wallet.address,signature,wording=>
+    keyStatement(wallet.address,"sample",escrow.address,wording));
+  for (const message of [oldKey,keyStatement(wallet.address,"sample")]) {
+    assert.ok(await verifyKey(await wallet.signMessage({message})));
+  }
+  assert.equal(await verifyKey(await wallet.signMessage({message:oldKey.replace("CipherBounty","OtherBounty")})),false);
+  assert.equal(await verifyKey(await owner.signMessage({message:oldKey})),false);
+  const oldApproval = label => ["Approve this triager key for CipherBounty reports.","BSC Testnet (97)",
+    "Escrow "+escrow.address,label+" "+owner.address,"Triager "+triager,"Fingerprint sample"].join("\n");
+  for (const message of [oldApproval("Sponsor"),oldApproval("Customer"),approvalStatement(project,"sample")]) {
+    assert.ok(await verifyStoredKeyApproval(project,"sample",await owner.signMessage({message})));
+    assert.equal(await verifyStoredKeyApproval(project,"changed",await owner.signMessage({message})),false);
   }
 });
 

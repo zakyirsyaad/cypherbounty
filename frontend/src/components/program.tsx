@@ -1,5 +1,4 @@
 "use client";
-import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, ArrowUpRight, CodeXml, Laptop, LockKeyhole, Plus, RefreshCw, ShieldCheck } from "lucide-react";
@@ -14,9 +13,11 @@ import { api } from "@/lib/api";
 import { usePublicActions } from "./public-actions";
 import { Back, CopyAddress, Empty, Retry, USDC } from "./common";
 import { ExampleCatalog } from "./example-catalog";
-import { MinimumRows } from "./severity-amounts";
+import { RewardLedger } from "./severity-amounts";
+import { Specimen } from "./specimens";
 import { intake } from "./intake";
 import catalog from "./catalog.module.css";
+import styles from "./program.module.css";
 
 function Phase({ program, project }: { program?: Program; project: Project }) {
   if (!program) return <span className="status">Checking…</span>;
@@ -140,7 +141,7 @@ function Disclosures() {
   </section>;
 }
 
-function Info({ confirmed }: { confirmed: boolean }) {
+function Info({ confirmed, opened }: { confirmed: boolean; opened?: boolean }) {
   const project = useProject();
   const demo = project.address === sandbox.address;
   const v3 = automatic(project);
@@ -155,18 +156,17 @@ function Info({ confirmed }: { confirmed: boolean }) {
     </nav>
     <div className="tab-body">
       {!demo && tab === "Overview" && <>
-        <section><h2>About the program</h2><p className="multiline">{project.description}</p></section>
+        {project.minimums && <section>
+          <h2>Reward per severity</h2>
+          <p>The customer sets one encrypted reward per severity when the program opens and can’t change it later.
+            The contract checks that each one meets its public minimum.</p>
+          <RewardLedger minimums={project.minimums} open={opened}/>
+        </section>}
         <section>
           <div className="between"><h2>In scope</h2>
             <button className="link" onClick={() => setTab("Scope")}>View scope <ArrowRight size={17}/></button></div>
           <ul className="items project-scope">{project.scope.map(s => <li key={s}>{s}</li>)}</ul>
         </section>
-        {project.minimums && <section className="stack-tight">
-          <h2>Minimum rewards</h2>
-          <p>The exact reward for each severity is encrypted. The program can open only after the contract confirms that every
-            reward meets its minimum and that the first deposit covers one Critical reward.</p>
-          <dl className="facts settings"><MinimumRows minimums={project.minimums}/></dl>
-        </section>}
         <section><h2>Program contacts</h2>
           <dl className="facts settings">
             <div><dt>Customer</dt><dd><CopyAddress value={project.owner}/></dd></div>
@@ -235,24 +235,20 @@ export function ProgramDetail({ initial }: { initial?: Program }) {
   const { data, error, refetch, isFetching } = useProgram(initial);
   return <>
     <Back href={"/programs" + programSearch({ ...view, tab:"" })}>All programs</Back>
-    <section className={"banner" + (project.address === sandbox.address ? "" : " registered")} aria-labelledby="program">
-      <div className="landscape">
-        <Image src="/escrow.png" alt="" fill quality={90} sizes="(max-width: 700px) 165vw, (max-width: 960px) 900px, 1280px"
-          loading="eager" fetchPriority="high" />
-      </div>
-      <div className="intro">
-        <div className="title-row"><h1 id="program">{project.title}</h1>
+    <section className={styles.hero} aria-labelledby="program">
+      <div className={styles.intro}>
+        <div className={styles.title}><h1 id="program">{project.title}</h1>
           {error ? <span className="status">Status unavailable</span> : <Phase program={data} project={project}/>}</div>
-        <p>{project.address === sandbox.address ? project.description :
-          "Your browser encrypts each report for you and the assigned triager."}</p>
-        <div className="meta"><CopyAddress value={project.address} />
-          <span className="zama"><LockKeyhole size={16} />Powered by Zama</span></div>
+        <p>{project.description}</p>
+        <div className={styles.meta}><CopyAddress value={project.address}/>
+          <span><LockKeyhole size={16} aria-hidden/>Powered by Zama</span></div>
       </div>
+      <div className={styles.tray}><Specimen address={project.address}/></div>
     </section>
     {error && <Retry retry={refetch} text="Could not verify the current status. You can still review the terms and activity."/>}
     <div className={"columns " + catalog.details}>
       <Summary unavailable={!!error} program={error ? undefined : data} checking={isFetching} refresh={refetch}/>
-      <Info confirmed={!!data && !error}/>
+      <Info confirmed={!!data && !error} opened={data && data.phase !== "Draft"}/>
     </div>
     <div className="mobile-facts"><Facts program={data}/></div>
   </>;
@@ -270,10 +266,11 @@ function ProgramRow({ project, search, data, retry }: Row & { data?: Program; re
   const current = data?.project ?? project;
   const assignment = roleFor(current, account);
   const label = assignment && loginForAssignment(assignment) === role ? roleNames[assignment] : null;
+  const closed = data?.phase === "Settled" || data?.phase === "Intake closed";
   return <li>
     <Link className={"item program-item " + catalog.row} href={programPath(project) + search}>
-      <span className="grow"><strong>{project.title}</strong>
-        <small><code>{short(project.address)}</code> · V{project.version ?? 1}{label && " · " + label}</small></span>
+      <span className={catalog.name} data-closed={closed}><Specimen address={project.address} size={46}/><span className="grow"><strong>{project.title}</strong>
+        <small><code>{short(project.address)}</code> · V{project.version ?? 1}{label && " · " + label}</small></span></span>
       <span className={catalog.terms}>
         <span className={catalog.reward}><span className={catalog.prefix}>Up to </span>{project.cap} cUSDCMock</span>
         {retry ? <span className="muted">Unavailable</span> : <Phase program={data} project={current}/>}
@@ -395,7 +392,7 @@ export function Catalog() {
         <option value="">All</option><option value="1">V1</option><option value="2">V2</option><option value="3">V3</option>
       </select></label>
       <label>Sort by<select value={sort} onChange={event => update({ sort:event.target.value })}>
-        <option value="registry">Registry order</option><option value="reward">Highest reward</option>
+        <option value="registry">Newest first</option><option value="reward">Highest reward</option>
       </select></label>
     </div>
     <div className={"between " + catalog.summary}>

@@ -1,86 +1,130 @@
-.overview {max-width:1280px;margin:0 auto}
-.hero {
-  position:relative;isolation:isolate;display:flex;align-items:center;
-  padding:clamp(62px,6.6vw,100px) 0;
-}
-.intro {width:54%;min-width:0}
-.intro h1 {font-weight:680;font-size:clamp(41px,5.15vw,73px);line-height:1.035;letter-spacing:-.055em}
-.intro h1 span {display:block}
-.intro p {margin-top:24px;max-width:min(92%,515px);font-size:clamp(17px,1.48vw,20px);letter-spacing:-.02em;line-height:1.48}
+.overview {--edge-x:calc((100vw - 100%)/-2);max-width:1280px;margin:0 auto}
+.overview h1,.overview h2 {letter-spacing:-.042em}
+
+.hero {position:relative;display:flex;min-height:clamp(560px,calc(100dvh - var(--header-height)),760px)}
+.intro {width:47%;min-width:0;align-self:center;padding-block:48px}
+.intro h1 {font-size:clamp(44px,6.1vw,88px);line-height:.97}
+.intro p {margin-top:26px;max-width:min(94%,500px);font-size:clamp(17px,1.42vw,19px);line-height:1.52}
+.intro h1,.intro p,.intro .actions {animation:rise .6s var(--settle) both}
+.intro p {animation-delay:.05s}
+.intro .actions {animation-delay:.1s}
 .actions,.compact {display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px}
 .actions {margin-top:30px}
 /* The desktop header already links to the catalog. */
 .compact {display:none}
-.art {
-  z-index:-1;position:absolute;inset:5% 0 3% 43%;overflow:hidden;
-  mask-image:linear-gradient(to right,transparent,black 28%);
-}
-.art img {object-fit:cover;object-position:94% 50%}
-:global([data-theme=dark]) .art img {filter:invert(1) brightness(1.22);mix-blend-mode:screen}
-:global([data-theme=dark]) .art {background:var(--bg)}
+.art {position:absolute;inset:0 var(--edge-x) 0 51%;overflow:hidden}
+.drawer {display:block;width:100%;height:100%}
+
+.tray {fill:none;stroke:var(--solid);stroke-width:1.5}
+.paper {fill:var(--bg);stroke:currentColor;stroke-width:1.5}
+.bar {fill:var(--hush)}
+.line {fill:var(--solid)}
+.gap {fill:var(--bg)}
+.gapLine {fill:none;stroke:var(--bg);stroke-width:4;stroke-linecap:round}
+.pin {fill:var(--bg);stroke:currentColor;stroke-width:3}
+.beetle {transform-origin:77px 50px}
+.specimen {animation:pinned .55s var(--settle) both;animation-delay:calc(.12s + var(--i)*.05s)}
+.specimen:hover .beetle {animation:wriggle .45s ease-in-out}
+
 .privacy {
-  border-top:1px solid var(--solid);padding-top:clamp(36px,4.4vw,66px);scroll-margin-top:20px;
-  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.04fr);align-items:start;gap:clamp(36px,8vw,120px);
+  scroll-margin-top:-60px;padding-top:clamp(72px,9vw,136px);
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);column-gap:clamp(36px,6vw,88px);row-gap:clamp(32px,4vw,56px);
 }
-.compare h2 {font-size:clamp(30px,3vw,41px);letter-spacing:-.05em;line-height:1.12}
-.compare p {max-width:450px;font-size:17px;letter-spacing:-.018em;margin-top:14px}
-.roles {display:flex;flex-wrap:wrap;gap:3px;padding:3px;background:var(--paper);border:1px solid var(--edge);width:fit-content;border-radius:11px;margin-top:24px}
-.roles button {
-  min-height:44px;min-width:60px;flex:auto;padding:0 clamp(10px,1.15vw,17px);font-size:14px;letter-spacing:-.01em;
-  border:1px solid transparent;border-radius:8px;font-weight:520;color:var(--sub);
+.compare {grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:end}
+.compare h2 {font-size:clamp(38px,5.4vw,76px);line-height:.98}
+.compare p {font-size:clamp(17px,1.5vw,20px);line-height:1.5;max-width:460px}
+.giant {
+  position:relative;justify-self:end;width:clamp(560px,57vw,800px);height:auto;align-self:start;margin-top:-20px;
+  transform-origin:64% 42%;animation:pinned .5s var(--settle) both;
 }
-.roles button:hover {color:var(--ink);background:var(--hover)}
-.roles button[aria-pressed=true] {background:var(--bg);color:var(--ink);border-color:var(--solid);box-shadow:0 1px 3px #0001}
-.compare .reason {margin-top:20px;font-size:16px;min-height:4.5em}
-.compare a {margin-top:10px}
-.why {
-  border-top:1px solid var(--solid);margin-top:clamp(36px,4.4vw,66px);padding-top:clamp(36px,4.4vw,66px);
-  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px clamp(26px,4vw,56px);
+.reading {grid-column:2;min-width:0}
+.choices {display:grid;gap:10px}
+.choices > div {display:flex;flex-wrap:wrap;gap:8px}
+.choices button {
+  min-height:44px;padding:0 15px;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  border:1px solid var(--solid);border-radius:8px;font-size:15px;font-weight:520;background:var(--bg);
 }
-.why h2 {grid-column:1/-1;font-size:clamp(30px,3vw,41px);letter-spacing:-.05em;line-height:1.12}
-.why h3 {font-size:19px;letter-spacing:-.03em;line-height:1.3}
-.why p {margin-top:10px;font-size:16px;line-height:1.55}
-.receipt {border:1px solid var(--solid);border-radius:14px;padding:12px 26px 14px;min-width:0}
-.head,.receipt dl div {display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap}
-.head h3 {font-size:19px;letter-spacing:-.035em}
+.choices button:hover {border-color:var(--ink)}
+.choices button[aria-pressed=true] {background:var(--ink);border-color:var(--ink);color:var(--bg)}
+@media (prefers-reduced-motion:no-preference) {
+  .choices button:active {scale:.97}
+}
+.choices button[aria-pressed=true] svg {--bg:var(--ink)}
+.label {border:1.5px solid var(--ink);border-radius:4px;padding:16px 26px 20px;margin-top:20px;background:var(--bg)}
+.head,.label dl div {display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.head h3 {font-size:22px}
 .head a {gap:5px;color:var(--sub)}
-.receipt p {font-size:14px;margin:0 0 16px}
-.receipt dl div {min-height:43px;border-top:1px solid var(--edge);font-size:15px;font-variant-numeric:tabular-nums}
-.receipt dd {font-weight:520}
-.paid,.visible,.masked {display:inline-flex;align-items:center;gap:7px;vertical-align:middle}
-.paid,.visible svg {color:var(--positive)}
-.masked {color:var(--quiet);font-size:14px;font-weight:440}
+.label dl div {min-height:52px;border-top:1px solid var(--edge);font-size:17px;font-variant-numeric:tabular-nums}
+.label dl div:first-child {border-color:var(--ink)}
+.label dt {color:var(--ink)}
+.label dd {font-weight:560}
+.label p {font-size:14px;margin-top:14px}
+.label :global(.hush) {width:132px;height:30px;font-size:14px;animation:cover .32s var(--settle) both;transform-origin:left}
+.paid {color:var(--positive)}
+.opened {position:relative;display:inline-block}
+.opened::after {
+  content:"";position:absolute;inset:-3px 0 -3px -4px;border-radius:5px;background:var(--hush);
+  transform-origin:right;scale:0 1;animation:uncover .42s var(--settle);
+}
+.reason {margin-top:20px;font-size:16px;line-height:1.55;min-height:6.2em}
+.spoken {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.links {display:flex;flex-wrap:wrap;gap:0 24px;margin-top:6px}
+
+.why {
+  scroll-margin-top:32px;margin-top:clamp(80px,10vw,150px);
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);column-gap:clamp(36px,6vw,88px);
+}
+.why h2 {grid-row:1/span 6;font-size:clamp(34px,4.2vw,58px);line-height:1;position:sticky;top:calc(var(--header-height) + 32px);align-self:start}
+.why > div {grid-column:2;position:relative;padding:0 0 34px 34px}
+.why > div::before {content:"";position:absolute;left:0;top:5px;width:16px;height:16px;border:2px solid var(--ink);border-radius:50%}
+.why h3 {font-size:22px;letter-spacing:-.022em;line-height:1.2}
+.why p {margin-top:8px;font-size:17px;line-height:1.55}
+
+.ending {
+  min-height:min(76dvh,680px);
+  display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:14px;padding-bottom:8px;
+}
+.ending svg {margin-bottom:20px}
+.ending h2 {font-size:clamp(38px,5.4vw,76px);line-height:.98}
+.ending :global(.link) {font-size:18px;text-decoration:underline;text-underline-offset:5px;text-align:left}
+
+@keyframes rise {from {opacity:0;translate:0 22px}}
+@keyframes pinned {from {opacity:0;translate:0 -26px;scale:1.04}}
+@keyframes wriggle {20%,60% {rotate:-3deg} 40%,80% {rotate:3deg}}
+@keyframes cover {from {scale:0 1}}
+@keyframes uncover {from {scale:1}}
+
 @media (max-width:1010px) {
-  .privacy {gap:28px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-  .roles {width:100%;display:grid;grid-template-columns:1fr 1fr}
-  .receipt {padding:12px 20px}
-  .receipt dl div {min-height:48px}
+  .label {padding:14px 18px 18px}
+  .label dl div {font-size:16px}
 }
 @media (max-width:960px) {
-  .actions {margin-top:20px}
+  .actions {margin-top:22px}
   .compact {display:flex}
 }
 @media (max-width:760px) {
-  .hero {flex-direction:column;align-items:flex-start;padding:0 0 32px}
-  .intro,.intro p {width:100%;max-width:510px}
-  .intro h1 {font-size:clamp(32px,9.5vw,55px)}
-  .intro p {margin-top:18px;font-size:17px}
-  .art {position:relative;order:-1;inset:auto;width:100%;height:clamp(150px,44vw,266px);margin:0 0 24px;mask-image:linear-gradient(to right,transparent,black 12%)}
-  .art img {object-position:88% 50%}
-  .privacy {grid-template-columns:1fr;gap:12px}
-  .why {grid-template-columns:1fr;gap:24px}
-  .compare p {max-width:100%}
-  .roles {grid-template-columns:repeat(4,1fr);margin-top:18px}
-  .compare .reason {min-height:0;margin-top:16px}
-  .compare a {margin:0}
-  .receipt dl div {min-height:44px}
+  .hero {display:block;min-height:0}
+  .intro {width:100%;padding-block:32px 28px}
+  .intro h1 {font-size:clamp(42px,13.2vw,76px)}
+  .intro p {max-width:100%;margin-top:18px;font-size:17px}
+  .art {position:relative;inset:auto;margin-inline:var(--edge-x);height:clamp(340px,96vw,560px)}
+  .privacy {display:block}
+  .compare {display:block}
+  .compare p {margin-top:14px;max-width:100%}
+  .giant {display:block;justify-self:auto;width:88vw;margin:12px 0 18px calc(var(--edge-x) - 26vw)}
+  .choices > div:last-child {display:grid;grid-template-columns:repeat(4,1fr)}
+  .choices button {padding:0 8px}
+  .choices > div:first-child button {flex:1}
+  .reason {min-height:0}
+  .why {display:block}
+  .why h2 {position:static;margin-bottom:28px}
+  .why > div {padding:0 0 28px 30px}
+  .why h3 {font-size:20px}
+  .ending {min-height:66dvh}
 }
 @media (max-width:455px) {
-  .roles {grid-template-columns:1fr 1fr}
-  .receipt {padding:8px 16px}
-  .receipt dl div {font-size:14px}
-}
-@media (max-width:370px) {
-  .receipt {padding-inline:12px}
-  .visible {gap:3px;font-size:13px}
+  .choices > div:last-child {grid-template-columns:1fr 1fr}
+  .label {padding:12px 14px 16px}
+  .label dl div {font-size:15px}
+  .label :global(.hush) {width:112px}
 }

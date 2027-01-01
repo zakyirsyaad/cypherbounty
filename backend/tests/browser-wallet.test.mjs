@@ -4,7 +4,7 @@ import { encodeFunctionData, keccak256, maxUint256 } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { programEscrowAbi as abi } from "../packages/chain/src/abiV3.ts";
 import { awardConsentTypedData } from "../packages/chain/src/input.ts";
-import { createWallets } from "../scripts/browser-wallet.mjs";
+import { createWallets, unwrapping } from "../scripts/browser-wallet.mjs";
 import { assets, token, usdc } from "../scripts/bsc-demo.ts";
 
 const account = () => privateKeyToAccount(generatePrivateKey());
@@ -59,6 +59,19 @@ test("the run's wallet refuses calls that would hand tokens or roles to anyone e
   await send("sponsor", "wrap", token, assets, [sponsor.address, 10_000_000n]);
   await send("sponsor", "nominateTriager", vault, abi, [successor.address]);
   assert.equal(sent.length, 4);
+});
+
+test("only the researcher can unwrap, and only to their own wallet", async () => {
+  const { accounts, sent, send } = setup();
+  const { sponsor, recipient } = accounts;
+  const unwrap = (role, from, to) => send(role, "unwrap", token, unwrapping, [from, to, award, "0x"]);
+  await assert.rejects(unwrap("recipient", recipient.address, stranger), /Unexpected/);
+  await assert.rejects(unwrap("recipient", sponsor.address, recipient.address), /Unexpected/);
+  await assert.rejects(unwrap("sponsor", sponsor.address, sponsor.address), /Unexpected/);
+  assert.equal(sent.length, 0);
+  await unwrap("recipient", recipient.address, recipient.address);
+  await send("recipient", "finalizeUnwrap", token, unwrapping, [award, 400_000n, "0x"]);
+  assert.equal(sent.length, 2);
 });
 
 test("award consent is signed only for this program on chain 97", async () => {

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { continueHere, logins, type Login } from "@/lib/roles";
+import { RoleSpecimen } from "./specimens";
 import styles from "./login.module.css";
 
 type ChoiceProps = { close?: () => void; select?: (role: Login) => void; local?: { pathname: string; choose: (role: Login) => void } };
@@ -10,7 +11,8 @@ export function LoginChoices({ close, local, select }: ChoiceProps) {
     {(Object.keys(logins) as Login[]).map(id => {
       const role = logins[id];
       const label = <>
-        <span><strong>{role.title}</strong><small>{role.description}</small></span>
+        <RoleSpecimen role={id} size={44}/>
+        <span className="grow"><strong>{role.title}</strong><small>{role.description}</small></span>
         <ChevronRight size={16} aria-hidden/>
       </>;
       return local && continueHere(local.pathname,id) ?

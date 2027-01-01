@@ -1,8 +1,10 @@
-# CipherBounty
+# Hushbug
 
 [English](README.md) · [Panduan juri](frontend/docs/judges.md) · [Kesiapan mainnet](backend/docs/readiness.md)
 
-Mengunci reward sebelum bug diperbaiki melindungi researcher. Jika dilakukan secara terbuka, penyerang tahu seberapa serius bug itu. CipherBounty mengunci reward terenkripsi, dan siapa pun bisa memeriksa bahwa reward itu dibayar.
+Mengunci reward sebelum bug diperbaiki melindungi researcher. Jika dilakukan secara terbuka, penyerang tahu seberapa serius bug itu. Hushbug mengunci reward terenkripsi, dan siapa pun bisa memeriksa bahwa reward itu dibayar.
+
+Proyek ini bernama CipherBounty sampai 31 Desember 2026. Kontrak yang sudah di-deploy, program testnet selain Sandbox bawaan, dan permintaan tanda tangan persetujuan reward di wallet masih menampilkan nama itu, karena tidak bisa diubah setelah deploy.
 
 [Escrow V3](backend/contracts/src/ProgramEscrowV3.sol) menghitung reward dari dua input terenkripsi dengan Zama FHE. Customer menetapkan reward untuk tiap tingkat keparahan saat program dibuka. Triager kemudian hanya mengirim tingkat keparahan terenkripsi. Kontrak memilih reward lalu menguncinya secara penuh, atau menandainya menunggu dana. Setelah triager mengirim tingkat keparahan, customer tidak bisa menahan reward itu jika saldonya cukup. Reward yang masih menunggu dana belum terjamin, karena tidak ada yang memaksa customer menambah dana. Customer bisa saja juga memegang wallet triager, dan kontrak tidak bisa mendeteksinya. Kedua input tidak pernah dipublikasikan.
 
@@ -29,7 +31,7 @@ Untuk melihat [beranda](http://127.0.0.1:3097/) dan [guided demo](http://127.0.0
 
 Di [Privacy playground](http://127.0.0.1:3097/demo/playground), pilih tingkat keparahan **Critical** dan saldo **35**, lalu lihat apa yang dilakukan kontrak. Kedua belas hasilnya direkam dari pengujian kontrak V3 lokal. Ganti peran untuk melihat apa yang boleh dibaca tiap pihak. Tabel di bawahnya menampilkan hasil uji dekripsi terpisah.
 
-Pilih **Try the guided demo** di beranda untuk mengikuti simulasi dan melihat apa yang tampak bagi publik di tiap langkah. Di bawahnya, **Check permissions** membaca dari BSC Testnet siapa yang boleh mendekripsi satu reward asli. Pilih **Explore bounties** untuk melihat daftar program. Saat registry tidak tersedia, katalog tetap menampilkan aturan, scope, dan tautan pembayaran Browser, Sandbox, Lab, dan Relay dari salinan data publik. Untuk membandingkan batas reward dan menyaring versi escrow, jalankan aplikasi lengkap lalu pilih **Retry registry**. Laporan hanya bisa dikirim ke program yang kunci triagernya terdaftar dan disetujui di database Anda, misalnya program yang Anda buat sendiri.
+Pilih **Try the guided demo** di beranda untuk mengikuti simulasi dan melihat apa yang tampak bagi publik di tiap langkah. Di bawahnya, **Check permissions** membaca dari BSC Testnet siapa yang boleh mendekripsi satu reward asli. Pilih **Browse programs** untuk melihat daftar program. Saat registry tidak tersedia, katalog tetap menampilkan aturan, scope, dan tautan pembayaran Browser, Sandbox, Lab, dan Relay dari salinan data publik. Untuk membandingkan batas reward dan menyaring versi escrow, jalankan aplikasi lengkap lalu pilih **Retry registry**. Laporan hanya bisa dikirim ke program yang kunci triagernya terdaftar dan disetujui di database Anda, misalnya program yang Anda buat sendiri.
 
 Untuk aplikasi lengkap, siapkan Node.js 22.13+ seri 22 atau 24+, npm dan PostgreSQL lokal. Pastikan `initdb`, `pg_ctl`, `pg_dump` dan `pg_restore` tersedia di PATH. Jalankan sebagai pengguna biasa di macOS atau Linux.
 
@@ -67,7 +69,7 @@ Untuk pengembangan cepat, jalankan `npm run web:dev` setelah `web:db`. Sandbox s
 
 Nominal sintetis itu sengaja dicantumkan dari hasil dekripsi oleh wallet yang berhak. Verifikasi publik Relay dapat diulang dengan `npm run testnet:verify:release`. [Manifest](backend/packages/chain/deployments/bsc-release.json) mencatat 22 transaksi dan gas total 0,0010219077 tBNB. [Rincian semua uji](backend/docs/testnet.md) mencakup keterbatasan verifikasi.
 
-![Riwayat aktivitas publik Relay di BSC Testnet](frontend/docs/images/relay.png)
+![Overview Hushbug dan tampilan publik satu payout uji V3](frontend/docs/images/overview.png)
 
 ## Cara kerjanya
 

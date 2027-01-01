@@ -37,17 +37,17 @@ test("a real unavailable registry leaves the four example programs readable", {t
     });
     await page.goto(base+"/demo");
     await ready(page);
-    await link(page,"Browse programs").click();
+    await link(page.locator("main"),"Browse programs").click();
     await page.getByText("Read-only examples").waitFor();
     const nav = page.getByRole("navigation",{name:"Main"});
-    await button(nav,"Projects").click();
+    await button(nav,"Customers").click();
     await link(nav,"Workspace").waitFor();
     assert.equal(await link(page,"Create program").count(),0);
     await page.keyboard.press("Escape");
     await layout(page);
     await accessible(page);
     for (const name of ["Browser","Sandbox","Lab","Relay"]) {
-      const row = page.getByRole("button",{name:new RegExp("CipherBounty "+name)});
+      const row = page.getByRole("button",{name:new RegExp((name === "Sandbox" ? "Hushbug " : "CipherBounty ")+name)});
       await row.click();
       assert.equal(await row.getAttribute("aria-expanded"),"true");
       for (const [kind,path] of [["Contract","address"],["Payout","tx"]]) {
@@ -77,7 +77,7 @@ test("a real unavailable registry leaves the four example programs readable", {t
     await screenshot(page,"examples-320");
     await link(page,"Guided demo").click();
     await page.waitForURL(base+"/demo");
-    await link(page,"Browse programs").click();
+    await link(page.locator("main"),"Browse programs").click();
     await button(page,"Retry registry").waitFor();
     await page.route(base+"/api/programs",route=>route.fulfill({json:[]}));
     await button(page,"Retry registry").click();
@@ -85,7 +85,7 @@ test("a real unavailable registry leaves the four example programs readable", {t
     assert.equal(await page.getByText("Read-only examples").count(),0);
     await button(page,"Open navigation menu").click();
     const mobile = page.getByRole("navigation",{name:"Mobile"});
-    await button(mobile,"Projects").click();
+    await button(mobile,"Customers").click();
     assert.equal(await link(mobile,"Create program").getAttribute("href"),"/programs/new");
     assert.deepEqual(unexpected,[]);
   } finally {

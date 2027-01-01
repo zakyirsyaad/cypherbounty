@@ -10,6 +10,7 @@ import { roleFor } from "@/lib/roles";
 import { useSavedDraft } from "./draft-resume";
 import { RewardTerms } from "./payment-progress";
 import { Back, Dialog, Empty, Retry } from "./common";
+import { Steps, type Step } from "./steps";
 import { api, errorLabel, Notice, RequestError } from "@/lib/api";
 import { downloadEvidence, fileTypes, readEvidence, type Attachment } from "@/lib/evidence";
 import { randomWord, signConsent } from "@/lib/consent";
@@ -198,11 +199,28 @@ export function SubmitPage() {
   return <Submission key={[project.address,account,signedIn].join(":")}/>;
 }
 
+const beforeSubmit: Step[] = [
+  { title: "Log in as a researcher", state: "now", text: "Use the same wallet for the report and its reward." },
+  { title: "Create a report key", state: "waiting", text: "It stays in this browser, locked with a passphrase you choose." },
+  { title: "Write the report", state: "waiting", text: "Your browser encrypts it for you and the triager before it is sent." },
+  { title: "Sign the reward consent", state: "waiting", text: "This lets the triager link a reward to your wallet. It costs no gas." },
+];
+function afterSubmit(v3: boolean): Step[] {
+  return [
+    { title: "Report received", state: "done" },
+    { title: "The triager reviews it", state: "waiting", text: "They accept it, reject it or mark it as a duplicate." },
+    { title: v3 ? "The contract locks your reward" : "The customer reserves your reward", state: "waiting", text: v3 ?
+      "The triager’s severity decides the amount. If the balance is short, the reward waits for funds." :
+      "The customer chooses the amount for an accepted report." },
+    { title: "You claim it in Rewards", state: "waiting", text: "A locked reward stays yours after the program settles." },
+  ];
+}
+
 function Submission() {
   const program = useProgram();
   const project = useProject();
   const beforeLock = useRef<(() => Promise<boolean>) | null>(null);
-  const { account } = useIdentity();
+  const { account, signedIn } = useIdentity();
   // Clearing a recovered draft can immediately close the intake gate. The
   // receipt belongs to the signed-in wallet and survives that transition.
   const [receipt,setReceipt] = useState<Receipt>();
@@ -222,16 +240,18 @@ function Submission() {
   return <div className="narrow inner-page">
     <Back href={programPath(project)}/><div className="stack"><div><h1>{localOnly && !receipt ? "Saved draft" : "Submit report"}</h1><p className="subtitle">{title}</p></div>
     {program.error && <Retry retry={program.refetch}/>}
-    {receipt ? <AuthGate>{() => <Empty title="Report submitted"
+    {receipt ? <AuthGate>{() => <><Empty title="Report submitted"
       action={<Link className="btn" href={programPath(project, "reports") + "#report-" + receipt.id}>View my reports</Link>}>
       <CheckCircle2 size={17} /> Report <code>{receipt.id.slice(0,8)}</code> was received.
       {receipt.warning && <span role="alert">{receipt.warning}</span>}
-    </Empty>}</AuthGate> :
+    </Empty><section className="stack"><h2>What happens next</h2>
+      <Steps label="After you submit" steps={afterSubmit(automatic(project))}/></section></>}</AuthGate> :
       !program.data ? !program.error && <p role="status">Checking intake…</p> :
       localOnly ? form :
       program.data.phase === "Draft" ? <Empty title="Awaiting funding">Reports open after the customer funds this program.</Empty> :
       program.data.phase !== "Open" ? <Empty title="Intake closed">This program no longer accepts reports.</Empty> :
-      <IntakeGate>{form}</IntakeGate>}
+      <IntakeGate>{form}{!signedIn && <section className="stack"><h2>From login to reward</h2>
+        <Steps label="Before you submit" steps={beforeSubmit}/></section>}</IntakeGate>}
     </div>
   </div>;
 }

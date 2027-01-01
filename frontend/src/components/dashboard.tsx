@@ -11,6 +11,7 @@ import { api, errorLabel } from "@/lib/api";
 import { AuthGate, type Session } from "./wallet";
 import { Empty, Retry } from "./common";
 import { RoleLayout } from "./role-layout";
+import { ReportTrack } from "./steps";
 import { ResearchDrafts, useResearchDrafts } from "./research-drafts";
 import styles from "./research-home.module.css";
 
@@ -18,6 +19,15 @@ const sections = ["Overview","My reports","Drafts","Rewards","Private reputation
 type Section = typeof sections[number];
 const statuses: Review[] = ["Submitted","In review","Accepted","Remediated","Closed","Rejected","Duplicate"];
 const browse = <Link className="btn" href="/programs">Browse programs</Link>;
+
+function stage(report:DashboardReport, state?:Award["state"]) {
+  if (report.state === "Rejected" || report.state === "Duplicate") return;
+  if (!accepted(report.state)) return report.state === "In review" ? 1 : 0;
+  // A reward that could not be read may already be paid, so no step is better than an early one.
+  if (!state) return;
+  if (state === "Paid") return 4;
+  return state === "Reserved" || state === "Paying" || state === "Reconcile" ? 3 : 2;
+}
 
 function nextStep(report:DashboardReport, program?:Program, state?:Award["state"]) {
   if (!program) return;
@@ -61,13 +71,14 @@ function ProgramReports({group,session,view,status}:{
       {!!rows.length && <ul className="items">{rows.map(({report,next,reward,claim})=>{
         const hash = "#report-" + report.id;
         const label = "Report " + report.id.slice(0,8);
+        const reached = stage(report,states?.[report.id]);
         return <li key={report.id} className="between item">
           <div><Link className="link" href={programPath(project,"reports")+hash}>{label}</Link>
-            <small>{report.state}</small></div>
+            <small className={styles.state}>{report.state}{reached !== undefined && <ReportTrack stage={reached}/>}</small></div>
           {(next || reward) && <div className="row">
-            {next && <Link className="link" href={programPath(project,"reports")+hash}
+            {next && <Link className="btn secondary" href={programPath(project,"reports")+hash}
               aria-label={next+" for "+label}>{next}</Link>}
-            {reward && <Link className={claim ? "btn" : "link"}
+            {reward && <Link className={claim ? "btn" : "btn secondary"}
               href={programPath(project,"rewards")+hash} aria-label={reward+" for "+label}>{reward}</Link>}
           </div>}
         </li>;
@@ -180,7 +191,6 @@ function Portfolio({session}:{session:Session}) {
   }
   return <RoleLayout label="Researcher tools" items={[
     ...sections.map(label=>({label,active:view === label,onClick:()=>setView(label),count:counts[label]})),
-    {label:"Explore bounties",href:"/programs"},
   ]}>
     <div className="between">
       <div><h2>{view}</h2><small>Wallet <code>{short(session.account)}</code></small></div>

@@ -1,4 +1,6 @@
-# Reviewing CipherBounty
+# Reviewing Hushbug
+
+The project was called CipherBounty until 31 December 2026. The deployed contracts, the testnet programs other than the built-in Sandbox, and the wallet prompt for reward consent still show that name, because it can't be changed after deployment.
 
 Can a contract pick and pay a bug bounty reward without publishing the severity or the amount?
 
@@ -45,7 +47,7 @@ The guided demo and the playground replay a local V3 contract test with syntheti
 
 Follow the [local setup](../../README.md#run-the-guided-demo). No login, test funds or report keys are needed. If you are reading on GitHub without the app, the links in the [evidence table](../../README.md#review-without-a-wallet) open the relevant transactions.
 
-1. On the [overview](http://127.0.0.1:3097/#privacy), switch from **Public** to **Customer**, **Triager**, then **Researcher**. Compare access to the first Browser V3 payout. The report was synthetic and the values are disclosed for this page. Switching roles does not log in as any wallet.
+1. On the [overview](http://127.0.0.1:3097/#privacy), switch from **Public** to **Customer**, **Triager**, then **Researcher**. Compare access to the first Browser V3 payout, then choose **Second report**. Public sees the same label for a High and a Medium report. The reports were synthetic and the values are disclosed for this page. Switching roles does not log in as any wallet.
 2. In the [guided demo](http://127.0.0.1:3097/demo), start with the opening. The customer has encrypted four rewards and a deposit of 50. The contract opened the program because each reward meets its public minimum and 50 covers one Critical reward of 40. In every step, the last column shows what the public sees.
 3. Choose **Review a High report**. The triager sends only an encrypted severity. The contract picks 15 and takes it out of the balance, which leaves 35. The customer entered no amount. The status is only `Reserving`, because the contract can't read whether the reward fit.
 4. Choose **Send the signed result**. Zama decrypts only that result and signs it, and anyone can send it. The contract checks the signature and sets `Reserved`. No funds move in this second transaction. Every step that moves or locks funds works this way.
@@ -110,7 +112,7 @@ The [browser verifier](../../backend/server/demo.ts) checks a fixed list of tran
 | Opt-in earnings | The recipient alone can decrypt the total for that escrow. The inclusion transaction is public. The customer can read each payout and add them up. |
 | Public disclosure | Both parties approve the same text revision and then one publishes it. Editing the draft clears prior approvals. |
 
-**Observable metadata.** Wallets, timing, award references, the maximum reward, V3's minimum per severity and status codes remain visible. So do the amounts in every mint, approval, wrap and unwrap. The API sees participant addresses, message sizes and workflow metadata. CipherBounty does not offer anonymity. Only publish synthetic data in this demo.
+**Observable metadata.** Wallets, timing, award references, the maximum reward, V3's minimum per severity and status codes remain visible. So do the amounts in every mint, approval, wrap and unwrap. The API sees participant addresses, message sizes and workflow metadata. Hushbug does not offer anonymity. Only publish synthetic data in this demo.
 
 ## What observers can work out
 

@@ -2,7 +2,7 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { decodeFunctionData, getAddress, hexToString, isHex, keccak256, parseEther } from "viem";
+import { decodeFunctionData, getAddress, hexToString, isHex, keccak256, parseAbi, parseEther } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { programEscrowAbi as abi } from "../packages/chain/src/abiV3.ts";
 import { assets, rpc, token, usdc } from "./bsc-demo.ts";
@@ -13,6 +13,10 @@ const maxGas = 8_000_000n, maxGasPrice = 200_000_000n, maxTokens = 10_000_000n;
 const maxSpend = parseEther("0.02");
 export const gasAllowance = parseEther("0.0003");
 const typedData = ["AwardConsent", "UserDecryptRequestVerification"];
+export const unwrapping = parseAbi([
+  "function unwrap(address from, address to, bytes32 amount, bytes proof) returns (bytes32)",
+  "function finalizeUnwrap(bytes32 id, uint64 amount, bytes proof)",
+]);
 const path = join(demoHome, "run-v3-browser.json");
 export const profile = role => join(demoHome, "browser-v3", role);
 
@@ -38,8 +42,10 @@ function checkCall({ to, data }, { vault, accounts }) {
   if (!to) return "deploy";
   const target = getAddress(to);
   ensure(target === vault || target === token || target === usdc, "Unexpected contract " + target);
-  const { functionName, args = [] } = decodeFunctionData({ abi: target === vault ? abi : assets, data });
+  const { functionName, args = [] } = decodeFunctionData({ abi: target === vault ? abi : [...assets, ...unwrapping], data });
   const { sponsor, recipient, successor } = accounts;
+  ensure(functionName !== "unwrap" || args.slice(0, 2).every(party => getAddress(party) === recipient.address),
+    "Unexpected wallet in unwrap");
   const receivers = { mint: sponsor.address, wrap: sponsor.address, approve: token, setOperator: vault,
     nominateTriager: successor.address, authorizeAward: recipient.address };
   const receiver = args[functionName === "authorizeAward" ? 1 : 0];
@@ -83,7 +89,8 @@ export function createWallets({ state, save, accounts }, client = rpc) {
         if (state.signed?.[name]) await client.sendRawTransaction({ serializedTransaction: state.signed[name] }).catch(() => {});
         receipt = await client.waitForTransactionReceipt({ hash, confirmations: 3, timeout: 90_000 });
       }
-      ensure(receipt.status === "success", name + " reverted. Check " + hash + " before continuing");
+      // Anyone can finish a conversion first, so that phase checks the balances instead.
+      ensure(receipt.status === "success" || name === "finalizeUnwrap", name + " reverted. Check " + hash + " before continuing");
     }
   }
 

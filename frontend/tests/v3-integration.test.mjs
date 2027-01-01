@@ -82,7 +82,17 @@ test("a V3 program opens with proven rewards, waits for funds, and pays without 
 
     // The rewards and the first deposit are one encrypted request.
     const owner = await login(sponsor,"/customer");
-    await button(owner,"Funding").click();
+    const setup = owner.getByRole("list",{name:"Program setup"});
+    const steps = () => setup.locator("li").evaluateAll(items=>items.map(item=>item.dataset.state));
+    await setup.waitFor();
+    assert.deepEqual(await steps(),["done","waiting","waiting","now"]);
+    for (const width of [1280,320]) {
+      await owner.setViewportSize({width,height:900});
+      await layout(owner); await accessible(owner);
+      await screenshot(owner,"v3-setup-"+width);
+    }
+    await owner.setViewportSize({width:1280,height:900});
+    await button(setup,"Set rewards and fund").click();
     await owner.getByRole("heading",{name:"Open the program"}).waitFor();
     const reward = name => owner.getByRole("textbox",{name:name+" reward",exact:true});
     const deposit = owner.getByRole("textbox",{name:"First deposit",exact:true});
@@ -116,10 +126,16 @@ test("a V3 program opens with proven rewards, waits for funds, and pays without 
     await button(reviewer,"Report inbox").click();
     await key(reviewer,triager,true);
     await owner.reload();
-    await button(owner,"Funding").click();
+    await button(owner,"Overview").click();
+    await setup.waitFor();
+    assert.deepEqual(await steps(),["done","done","now","done"]);
+    await button(setup,"Check key").click();
     await button(owner,"Review key").click();
     await button(owner,"Approve key").click();
     await owner.getByText(/Triager key approved/).waitFor();
+    await button(owner,"Overview").click();
+    await owner.getByText("Accepting reports",{exact:true}).waitFor();
+    assert.equal(await setup.count(),0);
 
     const writer = await login(author,"/submit");
     await key(writer,author,true);
@@ -141,6 +157,7 @@ test("a V3 program opens with proven rewards, waits for funds, and pays without 
     await writer.getByText("Draft saved on this device for 24 hours.").waitFor();
     await button(writer,"Encrypt & submit").click();
     await writer.getByText("Report submitted",{exact:true}).waitFor();
+    await writer.getByRole("list",{name:"After you submit"}).getByText("The contract locks your reward",{exact:true}).waitFor();
 
     // The triager decides. No customer transaction happens before the reward is final or waiting for funds.
     const row = page => page.locator("button.item").filter({hasText:report.id.slice(0,8)});

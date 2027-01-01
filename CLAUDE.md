@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-CipherBounty is a bug bounty app with confidential rewards, on BSC Testnet (chain 97) only. Each program is one escrow contract. Zama FHE hides reward amounts on chain, and OpenPGP hides report contents from the server. Use synthetic reports and test tokens only.
+Hushbug is a bug bounty app with confidential rewards, on BSC Testnet (chain 97) only. Each program is one escrow contract. Zama FHE hides reward amounts on chain, and OpenPGP hides report contents from the server. Use synthetic reports and test tokens only.
 
 ## Commands
 
@@ -71,6 +71,8 @@ Aliases are `@` (`frontend/src`), `@chain`, `@shared` and `@server`, defined onl
 
 ### Naming
 
+The app was renamed from CipherBounty to Hushbug on 31 December 2026. The old name stays in the EIP-712 domain, the `policyHash` and disclosure digest prefixes, testnet program titles, `CIPHERBOUNTY_*` variables, the database schema, `~/.local/share/cipherbounty` and browser storage keys. Changing any of them breaks deployed contracts or stored data. Signed statements use the current `wording` in `backend/shared/program.ts`, and stored signatures are checked against the earlier ones too.
+
 "Customer" in the UI and as a role is `owner` in the contract and in `Project`, and `sponsor` in contract comments, database columns, scripts and some API fields. They are the same party.
 
 ### Payments take two transactions
@@ -129,7 +131,7 @@ In server code, throw `Problem(status, message)` for errors the user should read
 - **Generated files:** `abi*.ts` and `bytecode*.ts` in `backend/packages/chain/src` come from `npm run abi`. `demo-v3.json`, which the guided demo and playground display, comes from `npm run demo:v3 -- --write`, and `privacy-v2.json` from `npm run test:privacy -- --write`.
 - **Solidity test names and log labels are matched by Node scripts** (`demo-v3.mjs`, `privacy-v2.mjs`, `v2-chain.mjs`, `v3-chain.mjs`, `benchmark.mjs`, `benchmark-measures.mjs`) and by `test:recovery`. `forge` exits 0 when no test matches, so renaming the test that `test:recovery` names makes that step pass without running anything.
 - **Enum order** in the contracts is mirrored by position in `backend/shared/program.ts` and `backend/packages/chain/src/escrow.ts`, and as bare numbers in `backend/server` (`receipts.ts`, `indexer.ts`, `chain.ts`), `backend/shared/demo.ts`, `lib/transactions.ts` and `components/playground.tsx`.
-- **Signed text is a stored contract.** Rewording `keyStatement`, `approvalStatement`, the publication statement or the `policyHash` input invalidates existing signatures or rows. The Sponsor to Customer rename had to keep verifying the old wording.
+- **Signed text is a stored contract.** Rewording `keyStatement`, `approvalStatement`, the publication statement or the `policyHash` input invalidates existing signatures or rows. When you reword one, add the old text to `earlierWordings`.
 - **Schemas are reapplied to stored data on read.** Tightening `policySchema` can break the whole catalog. Tightening `fields` in `lib/seal.ts` or `contents` in `backend/shared/correspondence.ts` makes existing encrypted reports and notes unreadable, and the server cannot migrate them.
 - **Migrations have no ledger.** Every file in `backend/db/migrations` reruns on each `web:db`, so each must be safe to repeat. `003_lifecycle.sql` recreates the report state and ciphertext size constraints, so change those there too.
 - **A new contract event** must be added to `decodeActivity` (`server/chain.ts`), `indexReceipt` (`server/receipts.ts`) and the event list in `transactions.tsx`.

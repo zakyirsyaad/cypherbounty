@@ -134,7 +134,7 @@ export function KeyGate({ session, children, requireReviewer, beforeLock, onLock
     const url = URL.createObjectURL(new Blob([armor], {type: "application/pgp-keys"}));
     const a = document.createElement("a");
     a.href = url;
-    a.download = "cipherbounty-" + project.address.slice(0, 10) + "-" + account.slice(0, 10) + ".asc";
+    a.download = "hushbug-" + project.address.slice(0, 10) + "-" + account.slice(0, 10) + ".asc";
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   }

@@ -51,7 +51,7 @@ test("a wallet signs in once for all three role entry points and keeps only assi
   await page.locator(".wallet-btn").click();
   await button(page,"Disconnect").click();
   await page.getByRole("heading",{name:"Log in to continue"}).waitFor();
-  await button(page.locator("main"),"Choose role").waitFor();
+  await button(page.locator("main"),"Log in as Researcher").waitFor();
   assert.equal(await button(page,"Browser wallet").count(),0);
 });
 

@@ -58,8 +58,10 @@ export function Funding() {
     requestAnimationFrame(() => document.getElementById("pending-operation")?.focus());
   }
   return <>
-    <Reveal label="Available balance" kind="available" />
-    <Reveal label="Wallet balance" kind="balance" onValue={setMax}/>
+    <div className="balances">
+      <Reveal label="Available balance" kind="available" />
+      <Reveal label="Wallet balance" kind="balance" onValue={setMax}/>
+    </div>
     {v3 && !opening && <><RewardTable/><FundsProof/></>}
     {operator.error ? <Retry retry={operator.refetch}/> : operator.isPending ? <p>Checking operator permission…</p> :
       <section className="panel stack">

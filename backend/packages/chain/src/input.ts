@@ -44,6 +44,7 @@ export function awardConsentTypedData(escrow: Address, consent: AwardConsent) {
     throw new RangeError("Invalid consent nonce or deadline");
   }
   return {
+    // The deployed contracts check this name, so it stays.
     domain: { name: "CipherBounty", version: "1", chainId: bscTestnet.id, verifyingContract: escrow },
     primaryType: "AwardConsent",
     types: {

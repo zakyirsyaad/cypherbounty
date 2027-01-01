@@ -38,7 +38,7 @@ function Isolated({ children }: { children: ReactNode }) {
     <a className="skip" href="#content">Skip to content</a>
     <Navbar key={pathname} pathname={pathname}/>
     <main className="container" id="content"><RoleBoundary>{children}</RoleBoundary></main>
-    <footer className="container"><span>CipherBounty <span className="muted">/</span> BSC Testnet</span><Theme/></footer>
+    <footer className="container"><span>Hushbug <span className="muted">/</span> BSC Testnet</span><Theme/></footer>
     <Toaster position="bottom-right" duration={3200} />
   </WalletScope></QueryClientProvider>;
 }

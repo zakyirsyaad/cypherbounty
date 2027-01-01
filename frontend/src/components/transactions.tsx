@@ -1,10 +1,10 @@
 "use client";
 import { useState, useRef, useEffect, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleCheck, Eye, EyeOff, LockKeyhole, ExternalLink } from "lucide-react";
+import { CircleCheck, Eye, EyeOff, ExternalLink } from "lucide-react";
 import { isAddressEqual, keccak256, parseEventLogs, zeroHash, type Address, type Hex, type Transaction } from "viem";
 import { chain } from "@shared/network";
-import { recordUnwraps } from "@/lib/unwrapping";
+import { finishedByOther, recordUnwraps } from "@/lib/unwrapping";
 import { underlying } from "@/lib/wrapping";
 import { automatic, display, escrowAt, escrowV3At, explorer, fundsBusy, operations, programApi, programBusy, rotates, short, statuses,
   token, tokenAbi, type Award, type Program, type Project } from "@shared/program";
@@ -15,6 +15,7 @@ import { Actions, useActions, type ActionScope } from "@/lib/wallet-actions";
 import { parsePending, receiptOutcome, serializePending, withOriginal, type PendingTransaction } from "@/lib/receipt-recovery";
 import { useProgram, useProject } from "@/lib/use-program";
 import { requireSessionRole, type Session } from "./wallet";
+import { HushBar } from "./brand";
 import { Retry } from "./common";
 import { GasBalance } from "./gas-balance";
 import { PendingOperation } from "./operations";
@@ -147,6 +148,13 @@ function WalletTransactions({ session, children }: { session: Session; children:
     try { if (savedReceipt(storageKey)?.tx === tx) localStorage.removeItem(storageKey); } catch {}
     if (outcome === "cancelled") throw new Notice("Wallet cancellation confirmed. The original action did not run.");
     if (outcome === "replaced") throw new Notice("A different transaction replaced this action. Check what changed on BscScan before continuing.");
+    if (outcome === "reverted" && receipt.to && isAddressEqual(receipt.to, token)) {
+      const sent = replacement ?? await readTransaction(confirmed);
+      if (sent && await finishedByOther(session.account, sent.input, receipt.blockNumber).catch(() => false)) {
+        setMessage("Someone else finished this conversion first. The USDCMock is in your wallet."); setError(false);
+        return true;
+      }
+    }
     if (outcome === "reverted") throw new Notice("Transaction reverted. Review it on BscScan before trying again.");
     const unwrap = recordUnwraps(session.account, receipt.logs);
     const result = finish !== undefined ? settlement(receipt, finish, project) :
@@ -225,7 +233,6 @@ function WalletTransactions({ session, children }: { session: Session; children:
       {waiting && !busy && <button type="button" className="link" onClick={() => retry(waiting.tx)}>Check receipt</button>}
     </div>}
     {waiting && <Recovery key={waiting.tx} pending={waiting} busy={busy} retry={retry} checked={lastCheck}/>}
-    <GasBalance account={session.account}/>
     {unsaved && <div className="notice between" role="status">
       <div className="grow">
         {failedLink && <p>Could not save <code>{short(failedLink)}</code>. The transaction is already confirmed.</p>}
@@ -239,6 +246,7 @@ function WalletTransactions({ session, children }: { session: Session; children:
     </div>}
     {pending && <PendingOperation key={pending.id} pending={pending} waiting={!!waiting}/>}
     {children}
+    <GasBalance account={session.account}/>
   </Actions.Provider>;
 }
 
@@ -310,7 +318,7 @@ export function Reveal({ label, id, kind, onValue }: {
   }
   return <div className="balance">
     <div className="between"><div><span className="subtle">{label}</span>
-      <strong>{shown ? result + " cUSDCMock" : <><LockKeyhole size={15}/>••••••</>}</strong></div>
+      <strong>{shown ? result + " cUSDCMock" : <HushBar>Hidden</HushBar>}</strong></div>
       <button className="btn secondary" type="button" disabled={loading || (!shown && programBusy(program, session.project))} onClick={click}
         aria-label={(shown ? "Hide " : "Reveal ") + label.toLowerCase()}>
         {shown ? <EyeOff size={16}/> : <Eye size={16}/>}{loading ? "Decrypting…" : shown ? "Hide" : "Reveal"}

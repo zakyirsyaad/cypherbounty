@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Hex } from "viem";
 import { display, short } from "@shared/program";
+import { Notice } from "@/lib/api";
 import { withToken } from "@/lib/transactions";
 import { finishUnwrapCall, forgetUnwrap, openUnwraps, savedUnwraps, unwrapCall } from "@/lib/unwrapping";
 import { useActions } from "@/lib/wallet-actions";
@@ -79,7 +80,12 @@ function Conversion({ id }: { id: Hex }) {
     <div className="stack-tight">
       {empty ? <button type="button" className="btn secondary" onClick={dismiss}>Dismiss</button> :
         <button type="button" className="btn" disabled={busy || !ready} onClick={() => ready &&
-          run("Checking the conversion…", async () => ready, "wallet")}>Finish conversion</button>}
+          run("Checking the conversion…", async () => {
+            if (!(await openUnwraps(session.account)).includes(id)) {
+              throw new Notice("This conversion is no longer waiting. Check your USDCMock balance.");
+            }
+            return ready;
+          }, "wallet")}>Finish conversion</button>}
       {proof.unavailable && <button type="button" className="link" onClick={proof.check}>Check proof again</button>}
     </div>
   </section>;

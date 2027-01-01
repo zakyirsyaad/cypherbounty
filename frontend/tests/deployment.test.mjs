@@ -36,7 +36,7 @@ function source(overrides={}) {
 test("public policy is canonical, bounded and tied to sponsor, addresses, scope and reward",()=>{
   const schema = policySchema(owner);
   assert.deepEqual(schema.parse({...policy, title:" Example project ", cap:"1.25000",triager:triager.toLowerCase()}),policy);
-  for(const patch of [{scope:[]},{scope:["Form"," form "]},{scope:["a\nb"]},{title:sandbox.title},
+  for(const patch of [{scope:[]},{scope:["Form"," form "]},{scope:["a\nb"]},{title:sandbox.title},{title:"cipherbounty sandbox"},
     {rules:"too short"},{title:"no\u202ebidi"},{cap:"1.0000001"},{cap:"0"},{cap:"18446744073710"},
     {settlement:0},{settlement:86401},{settlement:366*86400},{owner},{triager:owner},
     {triager:token},{triager:zeroAddress},{triager:"invalid"},{runtimeHash:hash}]) {

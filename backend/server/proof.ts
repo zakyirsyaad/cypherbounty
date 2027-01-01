@@ -16,7 +16,7 @@ export async function mergeEvidence(url: string, request = fetch) {
   const name = owner + "/" + repository;
   const response = await request("https://api.github.com/repos/" + name + "/pulls/" + number, {
     redirect: "error", cache: "no-store", signal: AbortSignal.timeout(6000),
-    headers: { Accept: "application/vnd.github+json", "User-Agent": "CipherBounty-merge-check" },
+    headers: { Accept: "application/vnd.github+json", "User-Agent": "Hushbug-merge-check" },
   }).catch(() => null);
   if (!response?.ok) throw new Problem(422, "GitHub could not confirm this public pull request.");
   const parsed = result.safeParse(await response.json());

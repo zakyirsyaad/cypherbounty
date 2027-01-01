@@ -71,8 +71,8 @@ export async function syncRoles(project: Project, rpc = chain) {
 }
 
 export async function listPrograms() {
-  const result = await db.query<Row>("SELECT " + columns + " FROM programs ORDER BY created_at DESC, vault");
-  return [sandbox, ...result.rows.map(fromRow)];
+  const result = await db.query<Row>("SELECT " + columns + " FROM programs ORDER BY first_block DESC, vault");
+  return [...result.rows.map(fromRow), sandbox];
 }
 
 export async function getProgram(address: string, verifyRole = true): Promise<Project> {

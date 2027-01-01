@@ -29,7 +29,7 @@ export function IntakeGate({ children }: { children: ReactNode }) {
   const program = useProgram();
   const role = roleFor(project,account);
   if (role) return <Empty title="Use a researcher wallet"
-    action={<Link className="btn" href="/programs">Explore bounties</Link>}>
+    action={<Link className="btn" href="/programs">Browse programs</Link>}>
     You manage {project.title} with this wallet. Switch wallets to submit a report.
   </Empty>;
   if (!program.data) return program.error ? <Retry retry={program.refetch}/> :
@@ -38,7 +38,7 @@ export function IntakeGate({ children }: { children: ReactNode }) {
   if (!blocked) return children;
   if (program.data.phase === "Settled" || program.data.phase === "Intake closed") {
     return <Empty title={blocked.label}
-      action={<Link className="btn secondary" href="/programs">Explore bounties</Link>}>
+      action={<Link className="btn secondary" href="/programs">Browse programs</Link>}>
       {project.title} · {blocked.message}
     </Empty>;
   }

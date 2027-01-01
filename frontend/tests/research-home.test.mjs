@@ -73,6 +73,9 @@ test("researchers can isolate follow-ups and exact report states without fetchin
   await status.selectOption({label:"Closed"});
   await button(page,"Show all reports").click();
   await link(page,"Report 33333333").waitFor();
+  assert.equal(await page.getByRole("img",{name:"Step 1 of 5, Sent"}).count(),1);
+  assert.equal(await page.getByRole("img",{name:"Step 2 of 5, In review"}).count(),2);
+  assert.equal(await page.getByRole("img",{name:/^Step/}).count(),3,"a rejected report has no next step");
   await section(page,"Rewards").click();
   await page.getByText("No eligible reports",{exact:true}).waitFor();
   await section(page,"Private reputation").click();
@@ -104,6 +107,7 @@ test("a follow-up filter distinguishes a clear queue from missing program or rew
   assert.equal(await link(page,"Report 22222222").count(),0);
   await section(page,"Overview").click();
   await link(page,"Report 22222222").waitFor();
+  assert.equal(await page.getByRole("img",{name:/Accepted$/}).count(),0,"an unread reward has no known step");
 });
 
 test("drafts include programs without submitted reports, expire and stay scoped to this wallet",async t => {
@@ -129,7 +133,7 @@ test("drafts include programs without submitted reports, expire and stay scoped 
     localStorage.removeItem(key);
     window.dispatchEvent(new Event("cb-draft"));
   },draftKey(other.address,account));
-  await link(page,"Browse programs").waitFor();
+  await link(page.locator("main"),"Browse programs").waitFor();
   assert.equal(await resume.count(),0);
   await page.evaluate(wallet => window.testSwitchAccount(wallet),sandbox.owner);
   await button(page.locator("main"),"Sign in").waitFor();
@@ -139,7 +143,7 @@ test("drafts include programs without submitted reports, expire and stay scoped 
 test("blocked storage can recover and a draft disappears at expiry without reloading",async t => {
   const page = await home(t,[]);
   await section(page,"Drafts").click();
-  await link(page,"Browse programs").waitFor();
+  await link(page.locator("main"),"Browse programs").waitFor();
   await page.evaluate(()=>{
     const local = Object.getOwnPropertyDescriptor(window,"localStorage");
     window.restoreTestStorage = ()=>Object.defineProperty(window,"localStorage",local);
@@ -148,7 +152,7 @@ test("blocked storage can recover and a draft disappears at expiry without reloa
   });
   const error = page.getByRole("alert").filter({hasText:/Enable local storage/});
   await error.waitFor();
-  assert.equal(await link(page,"Browse programs").count(),0);
+  assert.equal(await link(page.locator("main"),"Browse programs").count(),0);
   await page.evaluate(key=>{
     window.restoreTestStorage();
     localStorage.setItem(key,JSON.stringify({expires:Date.now()+2000,ciphertext:"draft fixture"}));
@@ -156,6 +160,6 @@ test("blocked storage can recover and a draft disappears at expiry without reloa
   await button(error,"Retry").click();
   const resume = page.getByRole("link",{name:/Resume draft/});
   assert.equal(await resume.getAttribute("href"),"/submit");
-  await link(page,"Browse programs").waitFor();
+  await link(page.locator("main"),"Browse programs").waitFor();
   assert.equal(await resume.count(),0);
 });

@@ -92,8 +92,8 @@ test("one V2 browser award passes through private review, revision, claim, opt-i
           assert.equal(message,publicationStatement(project,report.id,author.address,draft.revision,draft.digest));
         } else {
           assert.ok(message.startsWith(origin+" wants you to sign in") ||
-            message.startsWith("Register my CipherBounty report encryption key.") ||
-            message.startsWith("Approve this triager key for CipherBounty reports."));
+            message.startsWith("Register my Hushbug report encryption key.") ||
+            message.startsWith("Approve this triager key for Hushbug reports."));
         }
         return wallet.signMessage({message});
       }),97,origin);
@@ -252,6 +252,7 @@ test("one V2 browser award passes through private review, revision, claim, opt-i
     await writer.locator("[name=passphrase]").fill(pass(author));
     await button(writer,"Unlock key").click();
     await writer.getByText("Report submitted",{exact:true}).waitFor();
+    await writer.getByRole("list",{name:"After you submit"}).getByText("The customer reserves your reward",{exact:true}).waitFor();
     await writer.unroute(api);
     assert.equal(attempts.length,2);
     assert.equal(signatures,1);

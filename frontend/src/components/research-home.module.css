@@ -11,3 +11,5 @@
 
 /* Each program determines its follow-ups after the reward check completes. */
 .emptyResult:not(:only-child) {display:none}
+
+small.state.state {display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px}

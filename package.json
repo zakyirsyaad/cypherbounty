@@ -1,5 +1,5 @@
 {
-  "name": "cipherbounty",
+  "name": "hushbug",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@fhevm/solidity": "0.14.9",
+    "@fontsource-variable/gabarito": "6.0.1",
     "@fontsource-variable/geist": "5.3.1",
     "@fontsource-variable/geist-mono": "5.3.1",
     "@openzeppelin/confidential-contracts": "0.5.3",

@@ -57,6 +57,8 @@ The [manifest](../packages/chain/deployments/bsc-v3-browser.json) holds 22 trans
 
 The time from sending the severity to `Paid` was 48 seconds for the first report and 44 seconds for the second. The script also checks every POST to the server and fails if one has a reward, severity or amount field. Gas cost **0.0012087469 tBNB** in total, not including two transfers of 0.0003 tBNB for the researcher and the new triager. The amounts and severities in the table are synthetic values.
 
+On 31 December 2026 the same script converted part of the researcher's rewards to the ordinary token. The researcher [requested 0.4 cUSDCMock](https://testnet.bscscan.com/tx/0x1b78524f00ac491dca3c68df3afadb6296c2d3fbedb996f49b51687261b7df03), an amount that differs from both rewards. Anyone can finish a conversion, and [another address did so](https://testnet.bscscan.com/tx/0x6894817e6adb757fb14f0b991f688c4c21e05136b76ab5e6e92640b7b8fa4f67) in the same block, just before the researcher's [own transaction](https://testnet.bscscan.com/tx/0x0a8575e4540b105bc59d29d2b45ef20370e60cd5601f0dd8352803372aa6119a), which reverted. The token still paid the researcher: the encrypted balance fell by 0.4 and the USDCMock balance rose by 0.4. The app would have reported a failure, so it now looks for the token's payment event before it does. These transactions aren't part of the manifest.
+
 The program is still `Open`, with a one-day settlement window. Its reports and public keys exist only in the database where the test ran. On a new database, `npm run web:seed:v3` lists the program, but the triager has to register a key again and the customer has to approve it before the program accepts reports.
 
 ## CipherBounty Relay V2

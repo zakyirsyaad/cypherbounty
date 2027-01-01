@@ -1,0 +1,19 @@
+.map {position:relative;align-self:stretch;margin-right:auto;display:grid;grid-template-columns:repeat(4,112px);border-left:1px solid var(--solid)}
+.map a {display:flex;align-items:center;padding:0 14px;border-right:1px solid var(--solid);font-size:13px;color:var(--sub);font-weight:480}
+.map a:hover,.map a[aria-current] {color:var(--ink)}
+.map a[aria-current] {font-weight:600}
+.map a:focus-visible {outline-offset:-3px}
+.walker {position:absolute;bottom:-9px;left:0;width:100%;height:16px;pointer-events:none;color:var(--ink);transform:translateX(calc(var(--spot,0)*(100% - 16px)))}
+.walker svg {display:block;rotate:90deg}
+.inline {display:none}
+@media (max-width:960px) {
+  .inline {display:grid;grid-template-columns:repeat(4,minmax(0,auto));border:1px solid var(--solid);margin-top:28px;width:100%}
+  .inline a {display:flex;align-items:center;justify-content:center;min-height:48px;min-width:44px;padding:0 6px;text-align:center;font-size:14px;font-weight:520}
+  .inline a+a {border-left:1px solid var(--solid)}
+  .inline a:hover {background:var(--hover)}
+}
+@media (max-width:420px) {
+  .inline {grid-template-columns:1fr 1fr}
+  .inline a:nth-child(3) {border-left:0}
+  .inline a:nth-child(n+3) {border-top:1px solid var(--solid)}
+}

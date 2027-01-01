@@ -1,8 +1,10 @@
-# CipherBounty
+# Hushbug
 
 [Judge guide](frontend/docs/judges.md) · [Testnet evidence](backend/docs/testnet.md) · [Mainnet readiness](backend/docs/readiness.md) · [Bahasa Indonesia](README.id.md)
 
-Locking a reward before the fix protects the researcher. Doing it in public tells attackers how serious the bug is. CipherBounty locks an encrypted reward instead, and anyone can check that it was paid.
+Locking a reward before the fix protects the researcher. Doing it in public tells attackers how serious the bug is. Hushbug locks an encrypted reward instead, and anyone can check that it was paid.
+
+The project was called CipherBounty until 31 December 2026. The deployed contracts, the testnet programs other than the built-in Sandbox, and the wallet prompt for reward consent still show that name, because it can't be changed after deployment.
 
 The [V3 escrow](backend/contracts/src/ProgramEscrowV3.sol) computes the reward from two encrypted inputs using Zama fully homomorphic encryption (FHE). The customer commits a reward for each severity when the program opens. The triager later sends only an encrypted severity. The contract picks the reward and locks it in full, or marks the award as waiting for funds. Once the triager sets a severity, the customer can't hold the reward back if the balance covers it. A reward that is waiting for funds isn't guaranteed, because nothing forces the customer to add them. The customer may also control the triager wallet, and the contract can't detect that. Neither input is published.
 
@@ -54,9 +56,9 @@ npm run web:start
 3. Try [the privacy playground](http://127.0.0.1:3097/demo/playground). Set the severity to **Critical** and the balance to **35**, then switch between **Customer** and **Public**. All twelve results come from local V3 contract tests. The table below them shows who could decrypt each private value.
 4. Open [testnet receipts](http://127.0.0.1:3097/demo#receipts) and choose **Verify receipts**. Each row links to BscScan even if an RPC is unavailable.
 
-Choose **Explore bounties** to see the program directory. If the registry is unavailable, it shows read-only snapshots of Browser, Sandbox, Lab and Relay. Search the saved scope, inspect the rules and open a payout on BscScan. Start the full app to compare reward limits or filter by escrow version. Submitting a report also needs a program whose triager key is registered and approved in your database, such as one you create yourself.
+Choose **Browse programs** to see the program directory. If the registry is unavailable, it shows read-only snapshots of Browser, Sandbox, Lab and Relay. Search the saved scope, inspect the rules and open a payout on BscScan. Start the full app to compare reward limits or filter by escrow version. Submitting a report also needs a program whose triager key is registered and approved in your database, such as one you create yourself.
 
-![CipherBounty overview and the public view of a V3 test payout](frontend/docs/images/overview.png)
+![Hushbug overview and the public view of a V3 test payout](frontend/docs/images/overview.png)
 
 ## Run the full app
 

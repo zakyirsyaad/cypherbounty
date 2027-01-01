@@ -4,7 +4,7 @@ import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { getContractAddress, isAddressEqual } from "viem";
 import { deploymentData } from "../../backend/shared/deployment.ts";
 import { sandbox, short } from "../../backend/shared/program.ts";
-import { launch, origin, button, link, injectWallet, chooseRole } from "./browser.mjs";
+import { launch, origin, button, link, injectWallet } from "./browser.mjs";
 import { layout, accessible, screenshot, ready } from "./checks.mjs";
 
 let browser;
@@ -48,12 +48,9 @@ test("catalog search, program creation form, wallet gate and responsive states",
       }
     }
   }
-  const choose = button(page.locator("main"),"Choose role");
+  const choose = button(page.locator("main"),"Log in as Customer");
   await choose.click();
-  const choices = page.getByRole("dialog",{name:"Log in as"});
-  await choices.waitFor();
-  assert.equal(await choices.getByText(/No browser wallet/).count(),0);
-  await chooseRole(page,"Customer");
+  await page.getByRole("dialog",{name:"Log in as Customer"}).waitFor();
   await page.getByRole("dialog").getByText(/No browser wallet/).waitFor();
   await page.keyboard.press("Escape");
   await choose.and(page.locator(":focus-visible")).waitFor();
@@ -256,8 +253,7 @@ test("connecting with a wallet draft keeps guest edits independent across reload
   await title.fill("Guest project");
   await page.evaluate(([key,value])=>sessionStorage.setItem(key,JSON.stringify(value)),
     ["cb-policy:97:"+account,{...policy,version:2,minimums:undefined,title:"Wallet project",scope:"Form",settlement:"1"}]);
-  await button(page.locator("main"),"Choose role").click();
-  await chooseRole(page,"Customer");
+  await button(page.locator("main"),"Log in as Customer").click();
   await button(page,"Browser wallet").click();
   const chooser = page.getByRole("combobox",{name:/Choose a draft/});
   await chooser.waitFor();
@@ -333,8 +329,7 @@ test("invalid drafts stop before signing, deployment recovery works after a fail
   await ready(page);
   const fill = (name,value)=>page.locator("form [name="+name+"]").fill(value);
   await fill("title",policy.title);
-  await button(page.locator("main"),"Choose role").click();
-  await chooseRole(page,"Customer");
+  await button(page.locator("main"),"Log in as Customer").click();
   await button(page,"Browser wallet").click();
   const review = button(page,"Review program");
   await review.waitFor();
@@ -429,7 +424,7 @@ test("invalid drafts stop before signing, deployment recovery works after a fail
   assert.equal(await link(page,"View program").getAttribute("href"),"/programs/"+address);
   await button(page,"Open navigation menu").click();
   const navigation = page.getByRole("navigation",{name:"Mobile"});
-  await button(navigation,"Projects").click();
+  await button(navigation,"Customers").click();
   assert.equal(await link(navigation,"Workspace").count(),0);
   assert.equal(await link(navigation,"Create program").getAttribute("href"),"/programs/new");
   await button(navigation,"My work").click();

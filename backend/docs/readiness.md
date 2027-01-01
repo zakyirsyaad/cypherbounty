@@ -1,6 +1,6 @@
 # Recovery and mainnet readiness
 
-CipherBounty is a BSC Testnet prototype on chain 97. Only synthetic reports and cUSDCMock are in scope. The site and PostgreSQL run locally. The contracts have not had an independent audit. No mainnet deployment is proposed for this release.
+Hushbug is a BSC Testnet prototype on chain 97. Only synthetic reports and cUSDCMock are in scope. The site and PostgreSQL run locally. The contracts have not had an independent audit. No mainnet deployment is proposed for this release.
 
 ## Reproduce the checks
 

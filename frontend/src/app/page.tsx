@@ -1,34 +1,33 @@
-import Image from "next/image";
 import Link from "next/link";
 import { HomeCreateLink } from "@/components/public-actions";
+import { PageMap } from "@/components/page-map";
 import { RolePreview } from "@/components/role-preview";
+import { Drawer } from "@/components/specimens";
 import styles from "./overview.module.css";
 
 export default function Home() {
   return <div className={styles.overview}>
-    <section className={styles.hero} aria-labelledby="pitch">
+    <section id="top" className={styles.hero} aria-labelledby="pitch">
       <div className={styles.intro}>
-        <h1 id="pitch">Bug bounties with <span>private payouts.</span></h1>
+        <h1 id="pitch">Bug bounties with private payouts.</h1>
         <p>Locking a reward before the fix protects the researcher. Doing it in public tells
-          attackers how serious the bug is. CipherBounty encrypts the severity and the amount
+          attackers how serious the bug is. Hushbug encrypts the severity and the amount
           with Zama FHE, and the escrow contract still picks the reward and locks it. Anyone can check
           on BSC Testnet that it was paid.</p>
         <div className={styles.actions}>
           <Link href="/demo" className="btn">Try the guided demo</Link>
           <span className={styles.compact}>
-            <Link href="/programs" prefetch={false} className="btn secondary">Explore bounties</Link>
+            <Link href="/programs" prefetch={false} className="btn secondary">Browse programs</Link>
             <HomeCreateLink/>
           </span>
         </div>
+        <PageMap inline/>
       </div>
-      <div className={styles.art}>
-        <Image src="/escrow.png" alt="" fill sizes="(max-width: 760px) 135vw, (max-width: 1100px) 1200px, 1550px"
-          loading="eager" fetchPriority="high" quality={90}/>
-      </div>
+      <div className={styles.art}><Drawer/></div>
     </section>
     <RolePreview/>
-    <section className={styles.why} aria-labelledby="why">
-      <h2 id="why">Why lock an encrypted reward?</h2>
+    <section id="why" className={styles.why} aria-labelledby="why-title">
+      <h2 id="why-title">Why lock an encrypted reward?</h2>
       <div>
         <h3>Why not pay after the fix?</h3>
         <p>The researcher would have to trust the customer. Here the contract locks the reward when the triager
@@ -59,6 +58,13 @@ export default function Home() {
         <p>The customer picks the triager and could own that wallet. The contract can’t detect it,
           so check who reviews the reports before you submit one.</p>
       </div>
+    </section>
+    <section id="free-pin" className={styles.ending} aria-labelledby="ending">
+      <svg width="24" height="148" viewBox="0 0 24 148" aria-hidden="true" fill="currentColor">
+        <circle cx="12" cy="12" r="12"/><path d="M10.5 20H13.5L12 148Z"/>
+      </svg>
+      <h2 id="ending">One pin is still free.</h2>
+      <Link href="/programs?status=open" prefetch={false} className="link">Choose an open program and send a test report</Link>
     </section>
   </div>;
 }

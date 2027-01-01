@@ -366,7 +366,7 @@ test("empty reports respects the wallet role and intake status",async t=>{
     await page.locator("main").getByText(action,{exact:true}).waitFor();
     if (wallet === sponsor) {
       assert.equal(await link(page,"Open customer dashboard").count(),0);
-      assert.equal(await link(page.locator("main"),"Explore bounties").getAttribute("href"),"/programs");
+      assert.equal(await link(page.locator("main"),"Browse programs").getAttribute("href"),"/programs");
     }
     assert.equal(await link(page,"Submit report").count(),0);
     assert.equal(await page.locator("[name=passphrase]").count(),0);
@@ -646,7 +646,7 @@ test("dashboard scopes each action to the right escrow and report without openin
   await page.getByRole("link",{name:/Renew consent for/}).waitFor();
   groups.splice(0);
   await button(page,"Refresh").click();
-  await link(page,"Browse programs").click();
+  await link(page.locator("main"),"Browse programs").click();
   await page.waitForURL(origin+"/programs");
   assert.deepEqual(attempts,[]);
 });
