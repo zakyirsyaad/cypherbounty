@@ -23,6 +23,7 @@ const browse = <Link className="btn" href="/programs">Browse programs</Link>;
 function stage(report:DashboardReport, state?:Award["state"]) {
   if (report.state === "Rejected" || report.state === "Duplicate") return;
   if (!accepted(report.state)) return report.state === "In review" ? 1 : 0;
+  // A reward that could not be read may already be paid, so no step is better than an early one.
   if (!state) return;
   if (state === "Paid") return 4;
   return state === "Reserved" || state === "Paying" || state === "Reconcile" ? 3 : 2;

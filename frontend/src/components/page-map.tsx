@@ -16,10 +16,11 @@ export function PageMap({ inline = false }: { inline?: boolean }) {
       frame = 0;
       const line = innerHeight * .45;
       const boxes = parts.map(([id]) => document.getElementById(id)?.getBoundingClientRect());
-      const last = boxes.findLastIndex(box => box && box.top <= line);
-      const index = Math.max(0, last), box = boxes[index];
+      // The sections follow each other, so the last one above the line is also their number.
+      const index = Math.max(0, boxes.filter(box => box && box.top <= line).length - 1), box = boxes[index];
+      if (!box) return;
       const atEnd = innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
-      const inside = box?.height ? Math.min(1, Math.max(0, (line - box.top) / box.height)) : 0;
+      const inside = box.height ? Math.min(1, Math.max(0, (line - box.top) / box.height)) : 0;
       const spot = atEnd ? parts.length : index + inside;
       nav.current?.style.setProperty("--spot", String(spot / parts.length));
       nav.current?.querySelectorAll("a").forEach((link, i) => {

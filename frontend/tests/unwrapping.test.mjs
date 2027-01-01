@@ -66,7 +66,8 @@ test("a finish that reverts still counts when someone else paid the same convers
   browserStorage(t);
   recordUnwraps(owner, [requested(owner), requested(owner, other)]);
   const finish = finishUnwrapCall(id, 5n, proof).data, asked = [];
-  const rpc = paid => ({ getContractEvents: async query => { asked.push(query); return paid ? [{}] : []; } });
+  const rpc = paid => ({ getContractEvents: async query => { asked.push(query); return paid ? [{}] : []; },
+    readContract: async () => owner });
   assert.equal(await finishedByOther(owner, finish, 9000n, rpc(false)), false);
   assert.deepEqual(savedUnwraps(owner), [id, other]);
   assert.equal(await finishedByOther(owner, finish, 9000n, rpc(true)), true);
@@ -76,6 +77,20 @@ test("a finish that reverts still counts when someone else paid the same convers
   // Only a finish can be overtaken. A reverted request moved nothing.
   assert.equal(await finishedByOther(owner, unwrapCall(owner, id, proof).data, 9000n, rpc(true)), false);
   assert.equal(await finishedByOther(owner, "0x12345678", 9000n, rpc(true)), false);
+});
+
+test("a finish that reverts long after someone else paid is settled by the request itself", async t => {
+  browserStorage(t);
+  recordUnwraps(owner, [requested(owner)]);
+  const finish = finishUnwrapCall(id, 5n, proof).data, asked = [];
+  const rpc = requester => ({ getContractEvents: async () => [],
+    readContract: async query => { asked.push(query); return requester; } });
+  assert.equal(await finishedByOther(owner, finish, 9000n, rpc(owner)), false, "the token still has to pay");
+  assert.equal(await finishedByOther(owner, finish, 9000n, rpc(zeroAddress)), true);
+  assert.deepEqual([asked[0].functionName, asked[0].args, asked[0].blockNumber], ["unwrapRequester", [id], 9000n]);
+  assert.deepEqual(savedUnwraps(owner), []);
+  // Without a receipt for the request, an empty answer can also mean that it never existed.
+  assert.equal(await finishedByOther(owner, finish, 9000n, rpc(zeroAddress)), false);
 });
 
 test("a full browser storage still keeps the conversion in this tab", t => {

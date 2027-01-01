@@ -1,4 +1,4 @@
-import { decodeFunctionData, encodeFunctionData, isAddressEqual, parseAbi, parseEventLogs,
+import { decodeFunctionData, encodeFunctionData, isAddressEqual, parseAbi, parseEventLogs, zeroAddress,
   type Address, type Hex, type TransactionReceipt } from "viem";
 import { chain } from "@shared/network";
 import { token } from "@shared/program";
@@ -66,19 +66,25 @@ const recentBlocks = 1000n;
 
 /**
  * Anyone can finish a conversion, and the token always pays its receiver. If someone else is first, this wallet's
- * transaction reverts although the tokens arrived. Only the payment event for the same request proves that.
+ * transaction reverts although the tokens arrived. The payment event proves that, or, if it is older than the
+ * searched blocks, a request from this wallet's own receipt that the token no longer has to pay.
  */
 export async function finishedByOther(account: Address, data: Hex, block: bigint,
-  rpc: Pick<typeof chain, "getContractEvents"> = chain) {
+  rpc: Pick<typeof chain, "getContractEvents" | "readContract"> = chain) {
   let call;
   try { call = decodeFunctionData({ abi, data }); } catch { return false; }
   if (call.functionName !== "finalizeUnwrap") return false;
-  const [id] = call.args;
+  const [id] = call.args, saved = id.toLowerCase() as Hex;
   const paid = await rpc.getContractEvents({ address: token, abi, eventName: "UnwrapFinalized",
     args: { receiver: account, unwrapRequestId: id },
     fromBlock: block > recentBlocks ? block - recentBlocks : 0n, toBlock: block });
-  if (!paid.length) return false;
-  forgetUnwrap(account, id.toLowerCase() as Hex);
+  if (!paid.length) {
+    if (!savedUnwraps(account).includes(saved)) return false;
+    // Reading at the block of the receipt keeps a node that is behind from answering.
+    const requester = await rpc.readContract({ address: token, abi, functionName: "unwrapRequester", args: [id], blockNumber: block });
+    if (!isAddressEqual(requester, zeroAddress)) return false;
+  }
+  forgetUnwrap(account, saved);
   return true;
 }
 
