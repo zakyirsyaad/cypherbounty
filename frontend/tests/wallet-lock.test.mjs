@@ -18,9 +18,12 @@ test("a wallet opens its own report key again, and the lock stays out of the pub
   assert.ok(key.isDecrypted());
   assert.ok(!key.toPublic().armor().includes(lock));
   assert.equal((await readKey({ armoredKey: key.toPublic().armor() })).getFingerprint(), key.getFingerprint());
-  // A backup that passed through a Windows editor still opens.
-  const edited = armor.replace(/\r?\n/g, "\r\n");
-  assert.ok(await unlock(edited, await sign(walletLock(edited))));
+  // A backup that passed through an editor or another key tool still opens.
+  for (const edited of [armor.replace(/\r?\n/g, "\r\n"), armor.replace("\n", "\nVersion: Another tool\n"),
+    "\n" + armor.replace(lock, lock + "  ")]) {
+    assert.equal(walletLock(edited), lock);
+    assert.ok(await unlock(edited, await sign(walletLock(edited))));
+  }
 });
 
 test("another wallet, program or key gives a different secret", async () => {

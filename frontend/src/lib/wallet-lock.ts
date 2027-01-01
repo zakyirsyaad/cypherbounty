@@ -24,7 +24,7 @@ export function lockSecret(signature: Hex) {
 export const lockWith = (armor: string, lock: string) => armor.replace(/\r?\n/, "\nComment: " + label + lock + "\n");
 
 export const walletLock = (armor?: string | null) =>
-  armor?.match(/-----BEGIN PGP PRIVATE KEY BLOCK-----\r?\nComment: Hushbug wallet lock 1 ([0-9a-f]{32})\r?\n/)?.[1];
+  armor?.match(/^Comment: Hushbug wallet lock 1 ([0-9a-f]{32})[ \t\r]*$/m)?.[1];
 
 // Without letters and digits that look alike.
 const letters = "abcdefghjkmnpqrstuvwxyz23456789";
