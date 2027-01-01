@@ -66,11 +66,16 @@ An unexpected error writes one JSON line to the server log: `reference`, the met
 
 ## Keys and team access
 
-Each wallet has one report key per escrow. Use a unique passphrase. Keep the encrypted `.asc` file and the passphrase in separate places with limited access. Before a team uses a wallet, it needs to decide who keeps the backup and how a recovery is approved. The app has no central recovery and doesn't split secrets between key holders.
+Each wallet has one report key per escrow. The browser encrypts that key in one of two ways:
+
+- **With the wallet.** The app turns a signature into the secret that opens the key. The signature stays in the browser. The signed text contains a random lock ID that is only in the key file, so a site that doesn't have the file can't ask for the right signature. Someone with the file and the wallet can open the reports.
+- **With a passphrase.** Use a unique one. Keep it and the encrypted `.asc` file in separate places with limited access.
+
+A new device needs the `.asc` file in both cases. Don't edit that file: its comment line holds the lock ID. A wallet that later signs in another way, for example after an upgrade to a smart account, can no longer open the key. For reports that must stay readable for long, choose a passphrase. Before a team uses a wallet, it needs to decide who keeps the backup and how a recovery is approved. The app has no central recovery and doesn't split secrets between key holders.
 
 Customers, triagers and researchers need an ordinary wallet. The server accepts only 65-byte signatures, and it checks key registrations and approvals against the wallet's own key. A multisig or another contract wallet can't complete those steps.
 
-Test a recovery in a clean browser profile with the same escrow and wallet. After **Restore key**, compare the fingerprint, open a synthetic report and lock it again. If the backup or passphrase is lost, the server can't reset it. Changing the triager in V2 and V3 needs a new wallet, its acceptance of the role, the customer's key approval and re-sharing by the author. The customer wallet recorded in the escrow can't be changed. V1 also has a fixed triager.
+Test a recovery in a clean browser profile with the same escrow and wallet. After **Restore key**, compare the fingerprint, open a synthetic report and lock it again. If the backup, the wallet or the passphrase that opens it is lost, the server can't reset it. Changing the triager in V2 and V3 needs a new wallet, its acceptance of the role, the customer's key approval and re-sharing by the author. The customer wallet recorded in the escrow can't be changed. V1 also has a fixed triager.
 
 ## Retention and deletion
 

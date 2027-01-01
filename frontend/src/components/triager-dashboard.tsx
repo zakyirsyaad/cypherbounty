@@ -131,7 +131,7 @@ export function TriagerDashboard({ legacy }: { legacy: boolean }) {
           <code>{secret.getFingerprint()}</code>
           <div className="row"><CopyPublic fingerprint={secret.getFingerprint()}/></div>
         </>}
-        <p>Save an encrypted backup to open reports on another device. Store your passphrase separately.</p>
+        <p>Save an encrypted backup to open reports on another device. It opens with the wallet or passphrase that locked the key.</p>
         <div className="row"><button type="button" className="btn secondary" onClick={() => select("Report inbox")}>
           Open inbox
         </button></div>

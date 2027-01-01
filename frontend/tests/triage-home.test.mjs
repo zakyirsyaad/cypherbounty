@@ -155,7 +155,7 @@ test("first-time triagers can set up encryption while the inbox is unavailable",
   await page.getByRole("alert").filter({ hasText: "Inbox unavailable" }).waitFor();
   assert.equal(await page.getByText("No reports yet").count(), 0);
   await button(page, "Set up encryption").click();
-  await button(page, "Create and sign key").waitFor();
+  await button(page, "Create key with wallet").waitFor();
   await layout(page);
   await accessible(page);
 });

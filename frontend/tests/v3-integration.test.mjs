@@ -69,6 +69,7 @@ test("a V3 program opens with proven rewards, waits for funds, and pays without 
     return page;
   }
   async function key(page,wallet,create=false) {
+    if (create) await button(page,"Use a passphrase instead").click();
     await page.locator("[name=passphrase]").fill(pass(wallet));
     if (create) await page.locator("[name=confirm]").fill(pass(wallet));
     await button(page,create ? "Create and sign key" : "Unlock key").click();

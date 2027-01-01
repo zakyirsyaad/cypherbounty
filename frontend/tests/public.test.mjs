@@ -314,6 +314,7 @@ test("interrupted key registration waits for intake and supports a guarded reset
   reviewer = {wallet:deployed.accounts.triager};
   await button(page,"Check again").click();
   await button(page,"Dark mode").click();
+  await button(page,"Use a passphrase instead").click();
   await page.locator("[name=passphrase]").fill(pass);
   await page.locator("[name=confirm]").fill(pass+"x");
   await button(page,"Create and sign key").click();

@@ -1,7 +1,7 @@
 "use client";
-import { useState, type FormEvent, type ReactNode, type RefObject } from "react";
+import { useRef, useState, type ChangeEvent, type FormEvent, type ReactNode, type RefObject } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, KeyRound, LockKeyhole } from "lucide-react";
+import { Check, Copy, Download, KeyRound, LockKeyhole } from "lucide-react";
 import type { PrivateKey } from "openpgp";
 import { api, errorLabel, Notice } from "@/lib/api";
 import { assertWallet } from "@/lib/use-wallet";
@@ -9,11 +9,40 @@ import { keyStatement, programApi, sandbox, short, type KeyRecord, type Registry
 import { Dialog, Empty, Retry } from "./common";
 import { CopyPublic } from "./copy-public";
 import { draftKey } from "@/lib/report-draft";
+import { lockSecret, lockStatement, lockWith, newLock, suggestPassphrase, walletLock } from "@/lib/wallet-lock";
 import type { Session } from "./wallet";
 
 // A reset in a second tab must not delete a key while registration is in flight.
 function withKeyLock<T>(name: string, task: () => Promise<T>) {
   return navigator.locks ? navigator.locks.request(name, task) : task();
+}
+
+function Passphrase({ isNew }: { isNew: boolean }) {
+  const [made, setMade] = useState("");
+  const [copied, setCopied] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
+  async function copy() {
+    try { await navigator.clipboard.writeText(made); setCopied(true); }
+    catch { field.current?.select(); }
+  }
+  if (made) return <>
+    <label>Report passphrase<input ref={field} name="passphrase" readOnly value={made}
+      onFocus={event => event.currentTarget.select()}/></label>
+    <div className="row">
+      <button className="link" type="button" onClick={copy} aria-live="polite">
+        {copied ? <><Check size={15} aria-hidden/>Passphrase copied</> : <><Copy size={15} aria-hidden/>Copy passphrase</>}</button>
+      <button className="link" type="button" onClick={() => { setMade(""); setCopied(false); }}>Write my own</button>
+    </div>
+    <p className="hint">Save it in a password manager before you continue.</p>
+  </>;
+  return <>
+    <label>Report passphrase<input type="password" name="passphrase" autoComplete={isNew ? "new-password" : "current-password"}
+      placeholder={isNew ? "At least 12 characters" : "Unlock locally"} minLength={12} maxLength={256} required /></label>
+    {isNew && <>
+      <label>Confirm passphrase<input name="confirm" type="password" autoComplete="new-password" required /></label>
+      <div className="row"><button className="link" type="button" onClick={() => setMade(suggestPassphrase())}>Make one for me</button></div>
+    </>}
+  </>;
 }
 
 export function KeyGate({ session, children, requireReviewer, beforeLock, onLock, ownOnly = false }: {
@@ -36,6 +65,9 @@ export function KeyGate({ session, children, requireReviewer, beforeLock, onLock
   const [key, setKey] = useState<PrivateKey>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [step, setStep] = useState("");
+  const [manual, setManual] = useState<false | "chosen" | "needed">(false);
+  const [file, setFile] = useState<string>();
   const [restore, setRestore] = useState(false);
   const [reset, setReset] = useState(false);
   const [created, setCreated] = useState(false);
@@ -56,6 +88,35 @@ export function KeyGate({ session, children, requireReviewer, beforeLock, onLock
   const needsFile = restore || (!!own && !armor);
   const isNew = !own && !armor && !needsFile;
   const pending = !own && !!armor;
+  const lock = walletLock(needsFile ? file : armor);
+  const byWallet = isNew ? !manual : !!lock;
+
+  async function askWallet(id: string) {
+    const signature = await wallet.signMessage({ account, message: lockStatement(account, project.address, id) });
+    await assertWallet(wallet);
+    return lockSecret(signature);
+  }
+  async function newWalletKey(makeKey: (secret: string) => Promise<{ privateKey: string }>) {
+    const id = newLock();
+    setStep("Signature 1 of 3 locks your key.");
+    const secret = await askWallet(id);
+    if (secret) setStep("Signature 2 of 3 is the same message. It checks that your wallet can open the key again.");
+    if (!secret || await askWallet(id) !== secret) {
+      setManual("needed");
+      throw new Notice("This wallet can’t lock a report key. Use a passphrase instead.");
+    }
+    return { secret, candidate: lockWith((await makeKey(secret)).privateKey, id) };
+  }
+  async function chooseFile(event: ChangeEvent<HTMLInputElement>) {
+    const backup = event.target.files?.[0];
+    setError("");
+    if (!backup) return setFile(undefined);
+    if (!backup.size || backup.size > 25000) {
+      setFile(undefined);
+      return setError("Select your encrypted .asc backup.");
+    }
+    setFile(await backup.text());
+  }
 
   async function startOver() {
     if (!pending || busy) return;
@@ -68,7 +129,7 @@ export function KeyGate({ session, children, requireReviewer, beforeLock, onLock
         const latest = await api<Registry>(endpoint, account);
         if (latest.own !== null) {
           if (latest.own) cache.setQueryData(queryKey, latest);
-          throw new Notice(latest.own ? "This key is already registered. Unlock it with your passphrase." :
+          throw new Notice(latest.own ? "This key is already registered. Unlock it instead." :
             "Could not verify registration. Your key is still on this device.");
         }
         if (localStorage.getItem(storage) !== armor || localStorage.getItem(draftKey(project.address, account)) !== null) {
@@ -85,23 +146,32 @@ export function KeyGate({ session, children, requireReviewer, beforeLock, onLock
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
-    const passphrase = String(data.get("passphrase"));
+    let passphrase = String(data.get("passphrase"));
     setBusy(true);
     setError("");
     try {
-      const { makeKey, unlock } = await import("@/lib/seal");
+      const { hasFingerprint, makeKey, unlock } = await import("@/lib/seal");
       let candidate = armor;
       if (needsFile) {
-        const backup = data.get("backup");
-        if (!(backup instanceof File) || !backup.size || backup.size > 25000) throw new Notice("Select your encrypted .asc backup.");
-        candidate = await backup.text();
-      } else if (isNew) {
-        if (data.get("confirm") !== passphrase) throw new Notice("Passphrases must match.");
+        if (!file) throw new Notice("Select your encrypted .asc backup.");
+        candidate = file;
+      } else if (isNew && !byWallet) {
+        if (data.has("confirm") && data.get("confirm") !== passphrase) throw new Notice("Passphrases must match.");
         candidate = (await makeKey(passphrase)).privateKey;
       }
-      if (!candidate) throw new Notice("No report key available.");
-      const unlocked = await unlock(candidate, passphrase, own?.fingerprint);
       await assertWallet(wallet);
+      if (isNew && byWallet) ({ candidate, secret: passphrase } = await newWalletKey(makeKey));
+      else if (lock && candidate) {
+        if (own && !await hasFingerprint(candidate, own.fingerprint)) {
+          throw new Notice("This is not the key you registered for this program. Choose the backup file of that key.");
+        }
+        setStep(own ? "Sign the message in your wallet to open your key." : "Signature 1 of 2 opens your key.");
+        passphrase = await askWallet(lock) ?? "";
+      }
+      if (!candidate) throw new Notice("No report key available.");
+      const unlocked = await unlock(candidate, passphrase, own?.fingerprint).catch(err => {
+        throw lock ? new Notice("This wallet signature didn’t open the key. Use the wallet that created it.") : err;
+      });
       const encrypted = candidate;
       await withKeyLock(storage, async () => {
         if (localStorage.getItem(storage) !== armor) throw new Notice("Your local key changed. Reload before continuing.");
@@ -112,7 +182,9 @@ export function KeyGate({ session, children, requireReviewer, beforeLock, onLock
       });
       setArmor(candidate);
       setRestore(false);
+      setFile(undefined);
       if (!own) {
+        if (byWallet) setStep("Signature " + (isNew ? "3 of 3" : "2 of 2") + " registers your public key.");
         const signature = await wallet.signMessage({ account, message: keyStatement(account, unlocked.getFingerprint(), project.address) });
         await assertWallet(wallet);
         const result = await withKeyLock(storage, async () => {
@@ -126,7 +198,7 @@ export function KeyGate({ session, children, requireReviewer, beforeLock, onLock
       form.reset();
       setKey(unlocked);
     } catch (err) { setError(errorLabel(err)); }
-    finally { setBusy(false); }
+    finally { setStep(""); setBusy(false); }
   }
 
   function backup() {
@@ -153,40 +225,49 @@ export function KeyGate({ session, children, requireReviewer, beforeLock, onLock
           finally { setBusy(false); }
         }}><LockKeyhole size={15}/>Lock</button></div>
     </div>
-    {created && <p className="hint">Save a backup now to open your reports on another device. Keep the passphrase separate.</p>}
+    {created && <p className="hint">Save a backup now to open your reports on another device. {walletLock(armor)
+      ? "You need this wallet and the backup file together." : "Keep the passphrase separate."}</p>}
     {awaitingApproval && !own.approval &&
       <div className="stack-tight">
         <strong>Report key fingerprint</strong>
         <code>{own.fingerprint}</code>
         <CopyPublic fingerprint={own.fingerprint}/>
-        <p>Share this fingerprint with the customer for approval. Keep the backup and passphrase private.</p>
+        <p>Share this fingerprint with the customer for approval. Keep the backup private.</p>
       </div>}
     {children(key, reviewer)}
   </>;
   return <><form key={isNew ? "new" : pending ? "pending" : "existing"} className="panel stack" onSubmit={onSubmit}>
     <h2>{isNew ? "Create a report key" : pending ? "Finish key registration" :
       needsFile ? "Restore your report key" : "Unlock your report key"}</h2>
-    <p>{isNew
-      ? "Choose a separate passphrase for encrypted reports. It cannot be reset. Your wallet signs the public key, then you can save a backup."
-      : pending ? "Your key is saved on this device. Enter the same passphrase and sign the registration message in your wallet."
-      : "Your encrypted key stays on this device. A lost passphrase cannot be reset."}</p>
+    <p>{isNew && byWallet
+      ? "The key encrypts your reports in this browser. Your wallet locks it with a signature, so you have no passphrase to remember."
+      : isNew ? "Choose a new passphrase for encrypted reports, not one from your wallet or another site. Nobody can reset it."
+      : pending ? "Your key is saved on this device. " + (byWallet ? "Two signatures in your wallet open and register it."
+        : "Enter the same passphrase and sign the registration message in your wallet.")
+      : needsFile && !file ? "Choose the .asc backup file that you saved for this program."
+      : byWallet ? "Your wallet locked this key. Sign one message to open it."
+      : "Your encrypted key stays on this device. Nobody can reset a lost passphrase."}</p>
+    {byWallet && <p className="hint">{isNew ? "Your wallet asks for three signatures. They cost no gas and send no transaction." : "Signing costs no gas."}</p>}
     <fieldset className="stack" disabled={busy}>
-      {needsFile && <label>Encrypted key backup<input type="file" name="backup" required accept=".asc"/></label>}
-      <label>Report passphrase<input type="password" name="passphrase" autoComplete={isNew ? "new-password" : "current-password"}
-        placeholder={isNew ? "At least 12 characters" : "Unlock locally"} minLength={12} maxLength={256} required /></label>
-      {isNew && <label>Confirm passphrase<input name="confirm" type="password" autoComplete="new-password" required /></label>}
+      {needsFile && <label>Encrypted key backup<input type="file" name="backup" required accept=".asc" onChange={chooseFile}/></label>}
+      {!byWallet && (!needsFile || file) && <Passphrase isNew={isNew}/>}
       <div className="between">
-        <button className="btn" type="submit">{busy ? "Checking key…" : isNew ? "Create and sign key" :
-          needsFile ? "Restore key" : own ? "Unlock key" : "Sign and register key"}</button>
-        {armor && own && <button className="link" type="button" onClick={() => setRestore(!restore)}>
+        <button className="btn" type="submit">{busy ? step ? "Check your wallet…" : "Checking key…" :
+          isNew ? byWallet ? "Create key with wallet" : "Create and sign key" :
+          needsFile ? "Restore key" : own ? byWallet ? "Unlock with wallet" : "Unlock key" : "Sign and register key"}</button>
+        {isNew && manual !== "needed" && <button className="link" type="button"
+          onClick={() => { setManual(!manual && "chosen"); setError(""); }}>
+          {manual ? "Use my wallet instead" : "Use a passphrase instead"}</button>}
+        {armor && own && <button className="link" type="button" onClick={() => { setRestore(!restore); setFile(undefined); setError(""); }}>
           {restore ? "Use local key" : "Use backup"}</button>}
         {pending && <button className="link" type="button" onClick={() => setReset(true)}>Start over</button>}
       </div>
     </fieldset>
+    {step && <p role="status">{step}</p>}
     {error && <p role="alert">{error}</p>}
   </form>
     {reset && pending && <Dialog title="Discard this unregistered key?" close={() => setReset(false)}>
-      <p>Start over with a new passphrase. We’ll check registration and saved drafts before deleting this key from your device.</p>
+      <p>Start over with a new key. We’ll check registration and saved drafts before deleting this key from your device.</p>
       <div className="row">
         <button className="btn secondary" data-initial-focus disabled={busy} onClick={() => setReset(false)}>Cancel</button>
         <button className="btn danger" disabled={busy} onClick={startOver}>Discard unregistered key</button>

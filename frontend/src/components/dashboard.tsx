@@ -168,7 +168,7 @@ function Portfolio({session}:{session:Session}) {
     if (view === "Settings") {
       const programs = [...new Map([...saved.map(d=>d.project),...projects].map(p=>[p.address,p])).values()];
       return <>
-        <p>Unlock your report key in each program to save a backup. To restore a key, use your encrypted .asc file and passphrase.</p>
+        <p>Unlock your report key in each program to save a backup. To restore a key, use your encrypted .asc file and the wallet or passphrase that locked it.</p>
         {!!programs.length && <ProgramLinks projects={programs} action="Report key"
           href={p=>programPath(p,projects.some(project=>project.address === p.address) ? "reports" : "submit")}/>}
         {!programs.length && complete && draftsReady && <Empty title="No reports or drafts" action={browse}>
