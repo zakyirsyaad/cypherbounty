@@ -9,14 +9,17 @@ next="${1:?Usage: switch-database.sh <settings file in hosting/>}"
 
 undo() {
   echo "The switch failed. The app goes on with the current database."
-  if [[ -e .env.switching ]]; then mv .env "$next"; mv .env.switching .env; fi
+  if [[ -e .env.switching ]]; then
+    [[ -e "$next" ]] || mv .env "$next"
+    mv .env.switching .env
+  fi
   docker compose up -d --wait app < /dev/null
 }
 trap undo EXIT
 docker compose stop app
 ./backup.sh
 dump="$(ls -t "${HUSHBUG_BACKUPS:-$HOME/backups/hushbug}"/hushbug-*.dump | head -1)"
-cp -p .env .env.switching
+mv .env .env.switching
 mv "$next" .env
 ./restore.sh "$dump" --switch
 docker compose up -d --wait app < /dev/null
