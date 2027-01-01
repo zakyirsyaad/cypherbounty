@@ -70,3 +70,57 @@ jobs:
           if test -f "$HOME/.local/share/cipherbounty/web-db/pgdata/postmaster.pid"; then
             npm run web:db:stop
           fi
+
+  hosting:
+    name: Server image, backup and restore
+    # The demo server is ARM too.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Start the app and database the way the server does
+        working-directory: hosting
+        run: |
+          sed "s/^HUSHBUG_DB_PASSWORD=.*/HUSHBUG_DB_PASSWORD=$(openssl rand -hex 24)/" .env.example > .env
+          docker compose up -d --build --wait --wait-timeout 180 app
+      - name: Check the pages and who may use the API
+        run: |
+          status() { curl --silent --output /dev/null --write-out '%{http_code}' -H 'Host: hushbug.zorvolabs.xyz' "$@"; }
+          api=http://127.0.0.1:3097/api/programs
+          test "$(status http://127.0.0.1:3097/)" = 200
+          test "$(status http://127.0.0.1:3097/fhe-worker.js)" = 200
+          test "$(status -H 'X-Real-IP: 203.0.113.5' "$api")" = 200
+          test "$(status "$api")" = 503
+      - name: Send requests through the Nginx site
+        run: |
+          docker run --detach --name site --network host \
+            -v "$PWD/hosting/nginx.conf:/etc/nginx/conf.d/default.conf:ro" nginx:1.24-alpine
+          for _ in {1..20}; do curl --silent --output /dev/null http://127.0.0.1/ && break; sleep 0.5; done
+          head --bytes 200000 /dev/zero | tr '\0' ' ' > "$RUNNER_TEMP/large"
+          status() { curl --silent --output /dev/null --write-out '%{http_code}' -H 'Host: hushbug.zorvolabs.xyz' "$@"; }
+          large=(-X POST -H 'Origin: https://hushbug.zorvolabs.xyz' -H 'x-cb-envelope: large' --data-binary "@$RUNNER_TEMP/large")
+          test "$(status http://127.0.0.1/api/programs)" = 200
+          # The app itself has to refuse the missing login. Nginx would answer 413.
+          test "$(status "${large[@]}" http://127.0.0.1/api/reports)" = 401
+          test "$(status "${large[@]}" http://127.0.0.1/)" = 413
+      - name: Back up, restore and keep serving
+        run: |
+          export HUSHBUG_BACKUPS="$RUNNER_TEMP/backups"
+          sql() { docker compose -f hosting/compose.yaml exec -T db psql -U hushbug -d hushbug -v ON_ERROR_STOP=1 -At -c "$1"; }
+          sql "INSERT INTO cipherbounty.report_keys(vault,wallet,fingerprint,armor,signature) VALUES('v','w','f','a','s')"
+          hosting/backup.sh
+          dump="$(ls "$HUSHBUG_BACKUPS"/*.dump)"
+          sql "DELETE FROM cipherbounty.report_keys"
+          hosting/restore.sh "$dump"
+          test "$(sql 'SELECT count(*) FROM cipherbounty.report_keys')" = 0
+          hosting/restore.sh "$dump" --switch
+          test "$(sql 'SELECT count(*) FROM cipherbounty.report_keys')" = 1
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' -H 'X-Real-IP: 203.0.113.5' http://127.0.0.1:3097/api/programs)" = 200
+      - name: Show the logs
+        if: failure()
+        working-directory: hosting
+        run: |
+          docker compose logs --tail 80
+          docker logs --tail 40 site || true

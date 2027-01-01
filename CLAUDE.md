@@ -142,4 +142,4 @@ In server code, throw `Problem(status, message)` for errors the user should read
 - This Next.js version differs from older releases. Read the relevant guide in `node_modules/next/dist/docs/` before writing Next.js code. `next dev` maintains `frontend/AGENTS.md`, so leave its generated blocks in place.
 - Start the app with `web:dev` or `web:build`, not `next` directly. They copy the Zama worker to `frontend/public/fhe-worker.js`.
 - UI text and the files in `backend/docs` and `frontend/docs` are English. `README.id.md` is the Indonesian version of `README.md`, so update both.
-- Details: `backend/docs/architecture.md` (who can read what), `backend/docs/operations.md` (recovery, retention), `frontend/docs/web.md` (user flows, API routes).
+- Details: `backend/docs/architecture.md` (who can read what), `backend/docs/operations.md` (recovery, retention), `backend/docs/hosting.md` (the files in `hosting/`), `frontend/docs/web.md` (user flows, API routes).
