@@ -161,6 +161,8 @@ test("both live escrows have distinct public policy, activity and scoped navigat
       await page.setViewportSize({width,height:900});
       await layout(page);
       if(width===1280 || width===390) {
+        // The theme switch is in the footer. Scrolled down, the sticky header covers part of the address links.
+        await page.evaluate(()=>window.scrollTo(0,0));
         await accessible(page);
         await screenshot(page,"activity-"+theme+"-"+width);
       }
